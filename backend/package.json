@@ -1,4 +1,6 @@
 {
+  "name": "bomberman-backend",
+  "type": "commonjs",
   "scripts": {
     "start": "node server/server.js"
   },

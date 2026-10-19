@@ -1,13 +1,8 @@
 {
-  "name": "bomberman-dom",
+  "name": "bomberman-birds",
   "private": true,
   "scripts": {
-    "dev": "node backend/server/server.js",
     "start": "node backend/server/server.js",
-    "build": "node -e \"console.log('Bomberman DOM ready')\"",
-    "lint": "node --check backend/server/server.js && node --check frontend/main.js"
-  },
-  "dependencies": {
-    "ws": "^8.22.0"
+    "test": "node --test backend/tests/*.test.js"
   }
 }
