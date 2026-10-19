@@ -7,97 +7,85 @@ const { handleConnection } = require('./sockets/connection');
 const { startHeartbeat } = require('./sockets/heartbeat');
 
 const PORT = Number(process.env.PORT) || 3000;
-const HOST = '0.0.0.0';
 const FRONTEND_DIR = path.resolve(__dirname, '../../frontend');
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
-  '.js': 'application/javascript; charset=utf-8',
-  '.mjs': 'application/javascript; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.woff2': 'font/woff2',
-  '.woff': 'font/woff',
   '.json': 'application/json; charset=utf-8',
-  '.txt': 'text/plain; charset=utf-8',
+  '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
   '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.ogg': 'audio/ogg',
 };
 
-const server = http.createServer((req, res) => {
+function sendText(res, status, text) {
+  res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' });
+  res.end(text);
+}
+
+function serveStatic(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
-    res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Method Not Allowed');
+    sendText(res, 405, 'Method Not Allowed');
     return;
   }
 
-  let reqPath;
+  let pathname;
   try {
-    const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
-    reqPath = decodeURIComponent(parsedUrl.pathname);
+    pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
   } catch {
-    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Bad Request');
+    sendText(res, 400, 'Bad Request');
     return;
   }
 
-  if (reqPath === '/') {
-    reqPath = '/index.html';
-  }
+  const relative = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+  let filePath = path.resolve(FRONTEND_DIR, relative);
 
-  const relativePath = reqPath.replace(/^\/+/, '');
-  const resolvedPath = path.resolve(FRONTEND_DIR, relativePath);
-
-  if (resolvedPath !== FRONTEND_DIR && !resolvedPath.startsWith(FRONTEND_DIR + path.sep)) {
-    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Forbidden');
+  if (filePath !== FRONTEND_DIR && !filePath.startsWith(FRONTEND_DIR + path.sep)) {
+    sendText(res, 403, 'Forbidden');
     return;
   }
 
-  fs.stat(resolvedPath, (statErr, stats) => {
-    if (statErr || !stats.isFile()) {
-      const baseName = path.basename(reqPath.replace(/\/+$/, ''));
-      if (baseName && !baseName.includes('.')) {
-        res.writeHead(204, { 'Cache-Control': 'no-store' });
-        res.end();
+  fs.stat(filePath, (statErr, stats) => {
+    if (!statErr && stats.isDirectory()) {
+      filePath = path.join(filePath, 'index.html');
+    }
+
+    const contentType = MIME_TYPES[path.extname(filePath).toLowerCase()] || 'application/octet-stream';
+
+    fs.readFile(filePath, (readErr, data) => {
+      if (readErr) {
+        if (readErr.code === 'ENOENT' || readErr.code === 'EISDIR' || readErr.code === 'ENOTDIR') {
+          sendText(res, 404, 'Not Found');
+        } else {
+          console.error(`Static file error: ${readErr.message}`);
+          sendText(res, 500, 'Internal Server Error');
+        }
         return;
       }
-      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('Not Found');
-      return;
-    }
 
-    const ext = path.extname(resolvedPath).toLowerCase();
-    const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-
-    res.writeHead(200, {
-      'Content-Type': contentType,
-      'Cache-Control': 'no-store',
+      res.writeHead(200, {
+        'Content-Type': contentType,
+        'Content-Length': data.length,
+        'Cache-Control': 'no-cache',
+      });
+      res.end(req.method === 'HEAD' ? undefined : data);
     });
-
-    if (req.method === 'HEAD') {
-      res.end();
-      return;
-    }
-
-    const stream = fs.createReadStream(resolvedPath);
-    stream.on('error', () => {
-      if (!res.headersSent) {
-        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
-      }
-      res.end('Internal Server Error');
-    });
-    stream.pipe(res);
   });
-});
+}
+
+const server = http.createServer(serveStatic);
 
 server.on('error', (err) => {
-  if (err.code === 'EADDRINUSE') {
-    console.error(`Server port ${PORT} is already in use. Stop the other process or run with PORT=<free-port>.`);
-    process.exit(1);
-  }
   console.error(`HTTP server error: ${err.message}`);
   process.exit(1);
 });
@@ -114,6 +102,7 @@ wss.on('connection', (socket) => {
 
 startHeartbeat(wss);
 
-server.listen(PORT, HOST, () => {
-  console.log(`Bomberman DOM server running on http://${HOST}:${PORT}`);
+server.listen(PORT, () => {
+  console.log(`Bomberman Birds running at http://localhost:${PORT}/`);
+  console.log(`WebSocket server running on ws://localhost:${PORT}`);
 });
