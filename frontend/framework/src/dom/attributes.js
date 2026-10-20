@@ -1,4 +1,3 @@
-
 export function setAttribute(element, name, value) {
   if (value === false || value === null || value === undefined) {
     element.removeAttribute(name);
