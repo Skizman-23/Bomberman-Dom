@@ -1,51 +1,55 @@
-import { isEventProp, eventName } from "../events.js";
-import { setAttribute } from "./attributes.js";
+import { isEventProp, eventName } from '../events.js';
+import { setAttribute } from './attributes.js';
 
-const SVG_NS = "http://www.w3.org/2000/svg";
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const SVG_TAGS = new Set([
+  'svg', 'path', 'circle', 'ellipse', 'rect', 'polygon', 'polyline',
+  'line', 'g', 'defs', 'linearGradient', 'radialGradient', 'stop', 'clipPath',
+]);
 
-export function isSvgContainer(node) {
-    return Boolean(
-        node &&
-        node.namespaceURI === SVG_NS &&
-        node.tagName?.toLowerCase() !== "foreignobject"
-    );
+function createElementForTag(tag, parentIsSvg) {
+  if (tag === 'svg' || (parentIsSvg && SVG_TAGS.has(tag)) || SVG_TAGS.has(tag)) {
+    if (tag === 'svg' || parentIsSvg) {
+      return document.createElementNS(SVG_NS, tag);
+    }
+  }
+  return document.createElement(tag);
 }
 
-export function render(vnode, container, isSvg = isSvgContainer(container)) {
-    if (vnode === null || vnode === undefined || vnode === false) {
-        return;
+export function render(vnode, container, parentIsSvg = false) {
+  if (vnode === null || vnode === undefined || vnode === false) {
+    return null;
+  }
+
+  if (typeof vnode === 'string' || typeof vnode === 'number') {
+    const textNode = document.createTextNode(String(vnode));
+    container.appendChild(textNode);
+    return textNode;
+  }
+
+  const isSvg = vnode.tag === 'svg' || (parentIsSvg && SVG_TAGS.has(vnode.tag));
+  const element = createElementForTag(vnode.tag, parentIsSvg);
+
+  for (const [name, value] of Object.entries(vnode.attrs || {})) {
+    if (name === 'key') continue;
+
+    if (isEventProp(name)) {
+      element.addEventListener(eventName(name), value);
+    } else if (name === 'checked') {
+      element.checked = Boolean(value);
+    } else if (name === 'disabled') {
+      element.disabled = Boolean(value);
+      if (value) element.setAttribute('disabled', '');
+      else element.removeAttribute('disabled');
+    } else {
+      setAttribute(element, name, value);
     }
+  }
 
-    if (typeof vnode === "string") {
-        const textNode = document.createTextNode(vnode);
-        container.appendChild(textNode);
-        return textNode;
-    }
+  for (const child of vnode.children || []) {
+    render(child, element, isSvg);
+  }
 
-    const useSvg = vnode.tag === "svg" ? true : isSvg;
-    const element = useSvg
-        ? document.createElementNS(SVG_NS, vnode.tag)
-        : document.createElement(vnode.tag);
-
-    for (const [name, value] of Object.entries(vnode.attrs)) {
-        if (name === "key") {
-            continue;
-        }
-
-        if (isEventProp(name)) {
-            element.addEventListener(eventName(name), value);
-        } else if (name === "checked") {
-            element.checked = Boolean(value);
-        } else {
-            setAttribute(element, name, value);
-        }
-    }
-
-    const childIsSvg = useSvg && vnode.tag !== "foreignObject";
-    for (const child of vnode.children) {
-        render(child, element, childIsSvg);
-    }
-
-    container.appendChild(element);
-    return element;
+  container.appendChild(element);
+  return element;
 }
