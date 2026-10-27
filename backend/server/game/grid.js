@@ -1,8 +1,7 @@
-// spatial helpers: where a player sits on the grid, and what a blast covers
+// Spatial helpers: where a player sits on the grid, overlaps, and blast cover
 
-const { TILE_SIZE, PLAYER_SIZE } = require('./map');
+const { TILE_SIZE, PLAYER_SIZE, rectsOverlap } = require('./map');
 
-// the one tile under the middle of the player, used for placing bombs
 function tileOf(player) {
   return {
     x: Math.floor((player.x + PLAYER_SIZE / 2) / TILE_SIZE),
@@ -10,10 +9,8 @@ function tileOf(player) {
   };
 }
 
-// every tile the player's body touches, used for taking damage
 function occupiedTiles(player) {
   const startCol = Math.floor(player.x / TILE_SIZE);
-  // the -1 matters: x + PLAYER_SIZE is the first pixel outside the body
   const endCol = Math.ceil((player.x + PLAYER_SIZE) / TILE_SIZE) - 1;
   const startRow = Math.floor(player.y / TILE_SIZE);
   const endRow = Math.ceil((player.y + PLAYER_SIZE) / TILE_SIZE) - 1;
@@ -26,16 +23,18 @@ function occupiedTiles(player) {
   return tiles;
 }
 
-// true when the player's body overlaps any tile in the fire list
 function isCovered(player, covered) {
   return occupiedTiles(player).some((t) =>
     covered.some((h) => h.x === t.x && h.y === t.y),
   );
 }
 
-// the bomb tile plus everything the flame reaches in the four directions
+function playersOverlap(a, b) {
+  return rectsOverlap(a.x, a.y, PLAYER_SIZE, PLAYER_SIZE, b.x, b.y, PLAYER_SIZE, PLAYER_SIZE);
+}
+
 function explosionCover(x, y, range, map) {
-  const tiles = [{ x, y }]; // the bomb's own tile always burns
+  const tiles = [{ x, y }];
   const dirs = [
     { dx: 0, dy: -1 },
     { dx: 0, dy: 1 },
@@ -46,10 +45,8 @@ function explosionCover(x, y, range, map) {
     for (let step = 1; step <= range; step++) {
       const tx = x + dx * step;
       const ty = y + dy * step;
-      // off the map or a wall stops the arm, and that tile does not burn
       if (!map.isInsideMap(tx, ty) || map.isWall(tx, ty)) break;
       tiles.push({ x: tx, y: ty });
-      // a block burns, then stops the arm so the flame cannot pass through
       if (map.isBlock(tx, ty)) break;
     }
   });
@@ -60,5 +57,7 @@ module.exports = {
   tileOf,
   occupiedTiles,
   isCovered,
+  playersOverlap,
+  rectsOverlap,
   explosionCover,
 };

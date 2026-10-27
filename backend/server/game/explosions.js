@@ -1,8 +1,7 @@
-// flames are visuals only, who gets hurt is decided in detonation.js
+// Flames are visuals only; damage is resolved in detonation.js
 
 const { TICK_MS } = require('./config');
 
-// age every live explosion by one tick and drop the finished ones
 function advanceExplosions(gs) {
   gs.explosions.forEach((explosion) => {
     explosion.remaining -= TICK_MS;
