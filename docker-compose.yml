@@ -3,7 +3,9 @@ name: bomberman
 services:
   backend:
     build: ./backend
-    image: elmehdirezoug/bomberman-backend-arm:1.0.0
+    # AMD/x86_64 image.
+    image: elmehdirezoug/bomberman-backend:1.0.0
+    # For ARM/arm64 machines use: elmehdirezoug/bomberman-backend-arm:1.0.0
     container_name: bomberman-backend
     restart: unless-stopped
     ports:
@@ -11,7 +13,9 @@ services:
 
   frontend:
     build: ./frontend
-    image: elmehdirezoug/bomberman-frontend-arm:1.0.0
+    # AMD/x86_64 image.
+    image: elmehdirezoug/bomberman-frontend:1.0.0
+    # For ARM/arm64 machines use: elmehdirezoug/bomberman-frontend-arm:1.0.0
     container_name: bomberman-frontend
     restart: unless-stopped
     depends_on:
