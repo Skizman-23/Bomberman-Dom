@@ -1,5 +1,7 @@
 # Bomberman DOM
 
+> **Live demo:** https://bomberman.elmehdirezoug.dev
+
 A real-time **multiplayer Bomberman** clone that runs entirely in the browser and
 renders every entity as a DOM element — no game engine, no canvas, no build step.
 
