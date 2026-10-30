@@ -78,6 +78,7 @@ bomberman-dom/
 │   │       ├── broadcast.js     # send / broadcast / broadcastToRoom
 │   │       └── heartbeat.js     # ping/pong keep-alive, terminates dead sockets
 └── frontend/
+    ├── server.js                # static file server (port 3000)
     ├── index.html
     ├── main.js                  # wires everything together
     ├── framework/src/           # mini VDOM: h / render / patch / State
@@ -95,8 +96,8 @@ bomberman-dom/
 
 ## Getting Started
 
-Requirements: **Node.js** (for the server) and **Python 3** (or any static file
-server) for the frontend. These are two separate processes on two ports.
+Requirements: **Node.js** for both the backend and the frontend. These are two
+separate processes on two ports.
 
 ### 1. Start the backend
 
@@ -116,20 +117,21 @@ In another terminal:
 
 ```bash
 cd frontend
-npm start          # python3 -m http.server 3000
+npm start          # node server.js (static server on :3000)
 ```
 
 Then open **http://localhost:3000** in two or more browser tabs/windows
 (use one private window to be a second player), enter a nickname, and start a
 room.
 
-The frontend connects to `ws://<page-host>:8080` by default. To point it at a
-different backend, append `?ws=ws://host:port` to the page URL, e.g.
+The frontend connects to `ws://<page-host>:8080` when served on port 3000, and
+to `wss://<page-host>/ws` when served behind nginx. To point it at a different
+backend, append `?ws=ws://host:port` to the page URL, e.g.
 `http://localhost:3000/?ws=ws://192.168.1.20:8080`.
 
 > If code changes do not appear after editing, hard-reload the page
-> (`Ctrl/Cmd + Shift + R`): `python3 -m http.server` sends no cache headers and
-> browsers may reuse a stale ES module.
+> (`Ctrl/Cmd + Shift + R`): the Node static server sends `Cache-Control:
+> no-store`, but browsers may still reuse a stale ES module.
 
 ## How to Play
 

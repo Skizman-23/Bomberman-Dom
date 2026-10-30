@@ -9,7 +9,14 @@ function getServerUrl() {
   if (custom) return custom;
 
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${protocol}//${location.hostname || 'localhost'}:${BACKEND_PORT}`;
+
+  // Local dev: frontend on :3000, backend on :8080.
+  // Behind nginx (single origin): the socket is proxied on /ws.
+  if (location.port === '3000') {
+    return `${protocol}//${location.hostname || 'localhost'}:${BACKEND_PORT}`;
+  }
+
+  return `${protocol}//${location.host}/ws`;
 }
 
 export default class WebSocketClient {
