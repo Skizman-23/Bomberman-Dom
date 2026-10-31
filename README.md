@@ -1,5 +1,14 @@
 # Bomberman DOM
 
+> **Live demo:** https://bomberman.elmehdirezoug.dev
+
+## Authors
+
+- [Elmehdi Rezoug (@zoro-craft)](https://github.com/zoro-craft)
+- [Mohammed Sarar (@meedsr07)](https://github.com/meedsr07)
+- [Aymane Bouzerda (@bouzerda0)](https://github.com/bouzerda0)
+- [Houssam Alhyane (@Houssam-Alhyane)](https://github.com/Houssam-Alhyane)
+
 A real-time **multiplayer Bomberman** clone that runs entirely in the browser and
 renders every entity as a DOM element — no game engine, no canvas, no build step.
 
@@ -7,13 +16,6 @@ The frontend is plain ES modules powered by a small hand-written virtual-DOM
 toolkit, and the backend is a Node.js WebSocket server that is **authoritative**:
 it owns the map, validates every move, places bombs, resolves explosions, and
 decides who wins. Clients only draw what the server tells them.
-
-## Authors
-
-- Erezzoug
-- Msarar
-- Abouzerd
-- Halhyane
 
 ## Features
 
