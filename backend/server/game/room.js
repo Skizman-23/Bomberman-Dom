@@ -1,61 +1,168 @@
-const { GameMap, TILE_SIZE } = require('./map');
+const {
+  GRID_WIDTH,
+  GRID_HEIGHT,
+  TILE_SIZE,
+  PLAYER_SIZE,
+  GAME_MODES,
+  DEFAULT_MODE,
+  AI_DIFFICULTIES,
+  DEFAULT_AI_DIFFICULTY,
+  MAX_PLAYERS,
+  MIN_PLAYERS,
+  MIN_COOP_PIGS,
+  MAX_COOP_PIGS,
+  WAIT_TIMER_DURATION,
+  READY_TIMER_DURATION,
+  ROOM_TICK_INTERVAL,
+  SPAWNS,
+} = require('./config');
+const { GameMap } = require('./map');
+const {
+  isValidMapSelection,
+  getMapMeta,
+  getMapTheme,
+  pickRandomMapId,
+} = require('./maps');
 const { initGameState } = require('./gameState');
 const { initPlayerStats } = require('./playerStats');
 const { stopTicking } = require('./gameLoop');
+const { createPig } = require('./ai');
 
-const MAX_PLAYERS = 4;
-const MIN_PLAYERS = 2;
-const WAIT_TIMER_DURATION = 20 * 1000; // 20 seconds
-const READY_TIMER_DURATION = 10 * 1000; // 10 seconds
-
-// same spawn tiles as the frontend PlayerManager
-const SPAWNS = [
-  { x: 1, y: 1 },
-  { x: 13, y: 1 },
-  { x: 1, y: 11 },
-  { x: 13, y: 11 },
-];
-
-// states: waiting -> waitCountdown (20s) -> startCountdown (10s) -> playing
+// Room states: waiting -> waitCountdown -> startCountdown -> playing
 class Room {
   constructor() {
     this.id = null;
     this.name = null;
     this.players = [];
     this.maxPlayers = MAX_PLAYERS;
+    this.mode = DEFAULT_MODE; // 'ffa' | 'coop' | 'team'
+    this.pigCount = 1;        // 1..3 used when mode === 'coop'
+    this.aiDifficulty = DEFAULT_AI_DIFFICULTY; // 'easy' | 'medium' | 'hard'
+    this.mapId = 'classic';    // map id | 'random'
     this.state = 'waiting';
 
-    this.waitTimer = null; // store the timeout id
+    this.waitTimer = null;
     this.readyTimer = null;
-    this.ticker = null; // emits the state every second while a countdown runs
-    this.waitTimerStartedAt = null; //take time now when the timer starts
+    this.ticker = null;
+    this.waitTimerStartedAt = null;
     this.readyTimerStartedAt = null;
 
-    this.onStateChange = null; // set when the room is created, called when the state changes
-    this.onGameStart = null; // set when starting a game, called when the game starts
+    this.onStateChange = null;
+    this.onGameStart = null;
 
-    this.map = null; // server map, built when the game starts
-    this.gameState = null; // authoritative bombs/explosions/powerups/damage
+    this.map = null;
+    this.gameState = null;
+  }
+
+  get humanPlayers() {
+    return this.players.filter((p) => !p.isAI);
   }
 
   get hostId() {
-    const host = this.players[0];
+    const host = this.humanPlayers[0];
     return host ? host.id : null;
   }
 
   get hostNickname() {
-    const host = this.players[0];
+    const host = this.humanPlayers[0];
     return host ? host.nickname : null;
   }
 
-  // join is only open while we wait for players: 'waiting' and the 20s
-  // 'waitCountdown'. locked during 'startCountdown' (10s) and 'playing'
-  canJoin() {
-    if (this.isFull()) {
-      return false;
+  setMode(mode) {
+    if (!GAME_MODES.includes(mode)) return false;
+    if (this.state === 'playing') return false;
+
+    this.mode = mode;
+    this.assignTeams();
+
+    // Clamp pigCount so humans + pigs <= maxPlayers
+    if (this.mode === 'coop') {
+      this.pigCount = this.clampPigCount(this.pigCount);
     }
 
+    this.resetTimersOnly();
+    this.checkStartConditions();
+    this.emitStateChange();
+    return true;
+  }
+
+  setPigCount(count) {
+    const parsed = Number(count);
+    if (!Number.isInteger(parsed)) return false;
+    if (this.state === 'playing') return false;
+
+    this.pigCount = this.clampPigCount(parsed);
+    this.emitStateChange();
+    return true;
+  }
+
+  setAiDifficulty(difficulty) {
+    if (!AI_DIFFICULTIES.includes(difficulty)) return false;
+    if (this.state === 'playing') return false;
+
+    this.aiDifficulty = difficulty;
+    this.emitStateChange();
+    return true;
+  }
+
+  setMap(mapId) {
+    if (!isValidMapSelection(mapId)) return false;
+    if (this.state === 'playing') return false;
+
+    this.mapId = mapId;
+    this.emitStateChange();
+    return true;
+  }
+
+  getSelectedMapId() {
+    return this.map ? this.map.mapId : this.mapId;
+  }
+
+  getSelectedMapTheme() {
+    return this.map ? this.map.theme : getMapTheme(this.mapId);
+  }
+
+  getSelectedMapName() {
+    return this.map ? this.map.name : getMapMeta(this.mapId).name;
+  }
+
+  clampPigCount(count) {
+    const roomMaxPigs = Math.max(MIN_COOP_PIGS, Math.min(MAX_COOP_PIGS, this.maxPlayers - Math.max(1, this.humanPlayers.length)));
+    return Math.max(MIN_COOP_PIGS, Math.min(roomMaxPigs, count));
+  }
+
+  assignTeams() {
+    const humans = this.humanPlayers;
+    if (this.mode === 'coop') {
+      humans.forEach((p) => {
+        p.team = 'birds';
+      });
+      this.players.filter((p) => p.isAI).forEach((p) => {
+        p.team = 'pigs';
+      });
+    } else if (this.mode === 'team') {
+      humans.forEach((p, idx) => {
+        p.team = idx % 2 === 0 ? 'red' : 'blue';
+      });
+    } else {
+      humans.forEach((p) => {
+        p.team = null;
+      });
+    }
+  }
+
+  canJoin() {
+    if (this.isFull()) return false;
     return this.state === 'waiting' || this.state === 'waitCountdown';
+  }
+
+  canStartNow() {
+    if (this.state === 'playing') return false;
+    const count = this.humanPlayers.length;
+    if (this.mode === 'coop') {
+      return count >= 1 && count <= this.maxPlayers - 1;
+    }
+    return count >= MIN_PLAYERS;
   }
 
   addPlayer(player) {
@@ -64,24 +171,28 @@ class Room {
     }
 
     this.players.push(player);
+    if (this.mode === 'coop') {
+      this.pigCount = this.clampPigCount(this.pigCount);
+    }
+    this.assignTeams();
     this.checkStartConditions();
     return true;
   }
 
   removePlayer(playerId) {
-    //take player
     const player = this.players.find((p) => p.id === playerId);
+    if (!player) return null;
 
-    if (!player) {
-      return null;
-    }
-    //save all players except the one to remove
     this.players = this.players.filter((p) => p.id !== playerId);
 
-    if (this.isEmpty()) {
-      this.reset(); // everyone left: fresh room
+    if (this.humanPlayers.length === 0) {
+      this.players = [];
+      this.reset();
     } else {
-      this.checkStartConditions();
+      if (this.state !== 'playing') {
+        this.assignTeams();
+        this.checkStartConditions();
+      }
     }
 
     return player;
@@ -92,15 +203,16 @@ class Room {
   }
 
   getPlayerCount() {
-    return this.players.length;
+    return this.humanPlayers.length;
   }
 
   isFull() {
-    return this.players.length >= this.maxPlayers;
+    const limit = this.mode === 'coop' ? this.maxPlayers - 1 : this.maxPlayers;
+    return this.humanPlayers.length >= limit;
   }
 
   isEmpty() {
-    return this.players.length === 0;
+    return this.humanPlayers.length === 0;
   }
 
   clearTimers() {
@@ -112,39 +224,52 @@ class Room {
     this.ticker = null;
   }
 
-  // back to a clean waiting room (timers stopped, state = waiting)
+  resetTimersOnly() {
+    this.clearTimers();
+    this.waitTimerStartedAt = null;
+    this.readyTimerStartedAt = null;
+    if (this.state !== 'playing') {
+      this.state = 'waiting';
+    }
+  }
+
   reset() {
     this.clearTimers();
     stopTicking(this);
+    this.players = this.humanPlayers;
     this.waitTimerStartedAt = null;
     this.readyTimerStartedAt = null;
     this.state = 'waiting';
     this.gameState = null;
+    this.map = null;
+    this.assignTeams();
     this.emitStateChange();
   }
 
   checkStartConditions() {
     const count = this.getPlayerCount();
-
-    // a running game is not affected by joins or leaves
     if (this.state === 'playing') return;
 
-    // not enough players: cancel any timer
+    // Co-op mode lets the host click Start Game whenever ready (even solo)
+    if (this.mode === 'coop') {
+      if (count >= this.maxPlayers - 1 && this.state === 'waiting') {
+        this.startWaitTimer();
+      }
+      return;
+    }
+
     if (count < MIN_PLAYERS) {
       if (this.state !== 'waiting') this.reset();
       return;
     }
 
-    // the 10s countdown is already running: let it finish
     if (this.state === 'startCountdown') return;
 
-    // 4 players: skip the 20s wait, start the 10s countdown now
     if (count === this.maxPlayers) {
       this.startReadyTimer();
       return;
     }
 
-    // 2 or 3 players: start the 20s wait once
     if (this.state === 'waiting') {
       this.startWaitTimer();
     }
@@ -160,15 +285,14 @@ class Room {
 
     this.waitTimer = setTimeout(() => {
       this.waitTimer = null;
-
-      if (this.getPlayerCount() >= MIN_PLAYERS) {
+      if (this.canStartNow()) {
         this.startReadyTimer();
       } else {
         this.reset();
       }
     }, WAIT_TIMER_DURATION);
   }
-  //start timer for 10s countdown, then start the game
+
   startReadyTimer() {
     this.clearTimers();
     this.state = 'startCountdown';
@@ -182,25 +306,65 @@ class Room {
       this.startGame();
     }, READY_TIMER_DURATION);
   }
-  //start the game, clear timers, change state to playing, and call onGameStart callback
+
+  startNow() {
+    if (!this.canStartNow()) return false;
+    this.startGame();
+    return true;
+  }
+
+  rematch() {
+    stopTicking(this);
+    this.clearTimers();
+    this.players = this.humanPlayers;
+    if (this.humanPlayers.length === 0) return false;
+    if (this.mode === 'coop' && this.humanPlayers.length >= 1) {
+      this.startGame();
+      return true;
+    }
+    if (this.humanPlayers.length >= MIN_PLAYERS) {
+      this.startGame();
+      return true;
+    }
+    this.reset();
+    return false;
+  }
+
   startGame() {
     this.clearTimers();
+    stopTicking(this);
+
+    // Strip any leftover AI entities from prior rounds
+    this.players = this.humanPlayers;
+    this.assignTeams();
+
     this.state = 'playing';
-
-    // build the map on the server; clients receive it in the start message
-    this.map = new GameMap(15, 13);
-
-    // initialise authoritative game state (bombs, explosions, powerups)
+    const resolvedMapId = this.mapId === 'random' ? pickRandomMapId() : this.mapId;
+    this.map = new GameMap(GRID_WIDTH, GRID_HEIGHT, { mapId: resolvedMapId });
     initGameState(this);
 
-    // give each player their spawn and default stats
-    this.players.forEach((player, index) => {
-      const spawn = SPAWNS[index];
+    const spawnOffset = (TILE_SIZE - PLAYER_SIZE) / 2;
 
-      player.x = spawn.x * TILE_SIZE;
-      player.y = spawn.y * TILE_SIZE;
+    // Spawn humans
+    this.players.forEach((player, index) => {
+      const spawn = SPAWNS[index % SPAWNS.length];
+      player.x = spawn.x * TILE_SIZE + spawnOffset;
+      player.y = spawn.y * TILE_SIZE + spawnOffset;
       initPlayerStats(player);
     });
+
+    // Spawn AI Pigs in coop mode (total entities capped at MAX_PLAYERS)
+    if (this.mode === 'coop') {
+      const humanCount = this.players.length;
+      const maxPigs = Math.max(0, MAX_PLAYERS - humanCount);
+      const count = Math.min(this.pigCount, maxPigs);
+
+      for (let i = 0; i < count; i++) {
+        const spawn = SPAWNS[(humanCount + i) % SPAWNS.length];
+        const pig = createPig(this, spawn, i, this.aiDifficulty);
+        this.players.push(pig);
+      }
+    }
 
     this.emitStateChange();
 
@@ -209,12 +373,10 @@ class Room {
     }
   }
 
-  //every second run func getstate
   startTicker() {
-    this.ticker = setInterval(() => this.emitStateChange(), 1000);
+    this.ticker = setInterval(() => this.emitStateChange(), ROOM_TICK_INTERVAL);
   }
 
-  // emit the current state to the room's onStateChange callback, if set
   emitStateChange() {
     if (this.onStateChange) {
       this.onStateChange(this.getState());
@@ -227,42 +389,52 @@ class Room {
     let readyTimeLeft = 0;
 
     if (this.state === 'waitCountdown' && this.waitTimerStartedAt) {
-      // calculate the remaining time in seconds
       waitTimeLeft = Math.max(
         0,
-        Math.ceil(
-          (WAIT_TIMER_DURATION - (now - this.waitTimerStartedAt)) / 1000,
-        ),
+        Math.ceil((WAIT_TIMER_DURATION - (now - this.waitTimerStartedAt)) / 1000),
       );
     }
 
     if (this.state === 'startCountdown' && this.readyTimerStartedAt) {
       readyTimeLeft = Math.max(
         0,
-        Math.ceil(
-          (READY_TIMER_DURATION - (now - this.readyTimerStartedAt)) / 1000,
-        ),
+        Math.ceil((READY_TIMER_DURATION - (now - this.readyTimerStartedAt)) / 1000),
       );
     }
 
     return {
       state: this.state,
+      mode: this.mode,
+      pigCount: this.pigCount,
+      aiDifficulty: this.aiDifficulty,
+      mapId: this.getSelectedMapId(),
+      mapTheme: this.getSelectedMapTheme(),
+      mapName: this.getSelectedMapName(),
+      canStart: this.canStartNow(),
       players: this.getPlayerCount(),
-      maxPlayers: this.maxPlayers,
+      maxPlayers: this.mode === 'coop' ? this.maxPlayers - 1 : this.maxPlayers,
       hostId: this.hostId,
       hostNickname: this.hostNickname,
       waitTimeLeft,
       readyTimeLeft,
     };
   }
+
   getPublicInfo() {
     return {
       id: this.id,
       name: this.name,
+      mode: this.mode,
+      pigCount: this.pigCount,
+      aiDifficulty: this.aiDifficulty,
+      mapId: this.getSelectedMapId(),
+      mapTheme: this.getSelectedMapTheme(),
+      mapName: this.getSelectedMapName(),
+      canStart: this.canStartNow(),
       hostId: this.hostId,
       hostNickname: this.hostNickname,
       players: this.getPlayerCount(),
-      maxPlayers: this.maxPlayers,
+      maxPlayers: this.mode === 'coop' ? this.maxPlayers - 1 : this.maxPlayers,
       state: this.state,
     };
   }
