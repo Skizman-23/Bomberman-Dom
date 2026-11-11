@@ -1,35 +1,41 @@
-// one tick of the game: bombs, blasts, flames, pickups, then the result
+// One authoritative tick of the game loop
 
 const ticking = require('./ticking');
 const { advanceBombs, detonate } = require('./detonation');
+const { advanceSlidingBombs } = require('./bombsPhysics');
 const { advanceExplosions } = require('./explosions');
-const { collectPowerUps } = require('./powerUps');
+const { collectPowerUps, advanceTimedPowerUps } = require('./powerUps');
+const { advanceInvulnerability, checkGhostRevives } = require('./ghosts');
+const { updateAI } = require('./ai');
 const { checkWinner } = require('./finish');
 
-// one step: advance bombs, resolve blasts, age flames, collect, then check result
 function tick(room, broadcast) {
   const gs = room.gameState;
-  if (!gs || !room.map || gs.finished) return; // nothing to do, bail out
+  if (!gs || !room.map || gs.finished) return;
+
+  advanceInvulnerability(room);
+  advanceSlidingBombs(room, broadcast);
 
   const detonated = advanceBombs(gs);
-
   detonated.forEach((bomb) => detonate(room, bomb, broadcast));
 
   advanceExplosions(gs);
   collectPowerUps(room, broadcast);
+  advanceTimedPowerUps(room, broadcast);
+  checkGhostRevives(room, broadcast);
+  updateAI(room, broadcast);
 
-  // only a blast can change who is alive, so this is the only check needed
   if (detonated.length) {
     checkWinner(room, broadcast);
   }
 }
 
-// the room's interval is driven by this module's tick
 function startTicking(room, broadcast) {
   ticking.startTicking(room, () => tick(room, broadcast));
 }
 
 module.exports = {
+  tick,
   startTicking,
   stopTicking: ticking.stopTicking,
 };
