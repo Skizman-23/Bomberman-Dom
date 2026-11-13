@@ -1,10 +1,12 @@
-// bomb placement: the client asks for a bomb, the server decides
+// Bomb placement & manual detonation: client asks, server decides
 
 const { send, broadcastToRoom } = require('./broadcast');
 const { tileOf } = require('../game/grid');
-const { BOMB_TIMER } = require('../game/config');
+const { BOMB_TIMER, TILE_SIZE } = require('../game/config');
+const { newId } = require('../game/gameState');
+const { detonate } = require('../game/detonation');
+const { checkWinner } = require('../game/finish');
 
-// resolve the sender's room, or report why not
 function roomFor(socket, player, roomManager) {
   if (!player.nickname) {
     send(socket, { type: 'error', message: 'Set a nickname first' });
@@ -17,7 +19,6 @@ function roomFor(socket, player, roomManager) {
   }
 
   const room = roomManager.getRoom(player.roomId);
-
   if (!room) {
     send(socket, { type: 'error', message: 'Room not found' });
     return null;
@@ -26,63 +27,87 @@ function roomFor(socket, player, roomManager) {
   return room;
 }
 
-// the client asks, the server decides using its own stats
-function placeBomb(socket, player, roomManager) {
-  const room = roomFor(socket, player, roomManager);
-  if (!room) return;
-
-  // bombs only matter during a running game
-  if (room.state !== 'playing' || !room.map || !room.gameState) return;
-
-  // dead players can't act
-  if (!player.alive) return;
+// Reusable helper shared by both human placeBomb() and AI pigs
+function createBomb(room, player, broadcast = broadcastToRoom) {
+  if (!room || room.state !== 'playing' || !room.map || !room.gameState) return null;
+  if (!player.alive || player.ghost || player.eliminated) return null;
 
   const gs = room.gameState;
-
-  // a bomb lands on the sender's own tile, from the server's position
   const tile = tileOf(player);
 
-  // no bomb on a wall, on a block, or off the map
   if (
     !room.map.isInsideMap(tile.x, tile.y) ||
     room.map.isWall(tile.x, tile.y) ||
     room.map.isBlock(tile.x, tile.y)
   ) {
-    return;
+    return null;
   }
 
-  // no stacking, one bomb per tile
   if (gs.bombs.some((b) => b.x === tile.x && b.y === tile.y)) {
-    return;
+    return null;
   }
 
-  // spend one of the player's own bombs, never a number from the client
   const liveCount = gs.bombs.filter((b) => b.ownerId === player.id).length;
   if (liveCount >= player.bombs) {
-    return;
+    return null;
   }
 
-  // range comes from the server's copy of the player, fixed at placement
   const bomb = {
-    id: `bomb-${gs.nextId++}`,
+    id: newId(gs, 'bomb'),
     ownerId: player.id,
+    ownerTeam: player.team || null,
     x: tile.x,
     y: tile.y,
+    px: tile.x * TILE_SIZE,
+    py: tile.y * TILE_SIZE,
+    vx: 0,
+    vy: 0,
     range: player.flameRange,
     timer: BOMB_TIMER,
   };
 
   gs.bombs.push(bomb);
 
-  broadcastToRoom(room, {
+  broadcast(room, {
     type: 'place_bomb',
+    bombId: bomb.id,
     playerId: player.id,
     x: tile.x,
     y: tile.y,
-    range: player.flameRange,
+    px: bomb.px,
+    py: bomb.py,
+    range: bomb.range,
+    timer: BOMB_TIMER,
   });
+
+  return bomb;
+}
+
+function placeBomb(socket, player, roomManager) {
+  const room = roomFor(socket, player, roomManager);
+  if (!room) return;
+  createBomb(room, player, broadcastToRoom);
+}
+
+// Manually detonate the player's oldest live bomb when they own the detonator power-up
+function detonateBomb(socket, player, roomManager) {
+  const room = roomFor(socket, player, roomManager);
+  if (!room) return;
+  if (room.state !== 'playing' || !room.map || !room.gameState) return;
+  if (!player.alive || player.ghost || player.eliminated) return;
+  if (!player.detonator) return;
+
+  const gs = room.gameState;
+  const bombIndex = gs.bombs.findIndex((b) => b.ownerId === player.id);
+  if (bombIndex === -1) return;
+
+  const [bomb] = gs.bombs.splice(bombIndex, 1);
+  detonate(room, bomb, broadcastToRoom);
+  checkWinner(room, broadcastToRoom);
 }
 
 module.exports = {
+  createBomb,
   placeBomb,
+  detonateBomb,
 };
