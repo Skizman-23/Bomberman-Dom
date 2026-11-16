@@ -1,39 +1,36 @@
 const { checkNickname } = require('./nickname');
 const { send } = require('./broadcast');
 const { chat, globalChat } = require('./chat');
-const { createRoom, joinRoom, leaveRoom } = require('./rooms');
+const {
+  createRoom,
+  setRoomConfig,
+  setRoomMap,
+  startGameNow,
+  rematchGame,
+  joinRoom,
+  leaveRoom,
+} = require('./rooms');
 const { move } = require('./movement');
-const { placeBomb } = require('./bombs');
+const { placeBomb, detonateBomb } = require('./bombs');
 const { roomManager, getPlayerList } = require('./state');
 
 function requireNickname(socket, player) {
-  if (player.nickname) {
-    return true;
-  }
-
-  send(socket, {
-    type: 'error',
-    message: 'Set a nickname first',
-  });
-
+  if (player.nickname) return true;
+  send(socket, { type: 'error', message: 'Set a nickname first' });
   return false;
 }
 
 function handleJoin(socket, msg) {
   const player = socket.player;
-
-  // the nickname is set once, a second join must not rename the player
   if (player.nickname) return;
 
   const result = checkNickname(getPlayerList(), player, msg.nickname);
-
   if (!result.success) {
     send(socket, { type: 'error', message: result.message });
     return;
   }
 
   player.nickname = result.nickname;
-
   console.log(`${player.nickname} joined the lobby`);
 
   send(socket, {
@@ -43,7 +40,6 @@ function handleJoin(socket, msg) {
   });
 }
 
-//route one decoded client message, unknown types are ignored
 function handleMessage(socket, wss, msg) {
   const player = socket.player;
 
@@ -54,7 +50,32 @@ function handleMessage(socket, wss, msg) {
 
     case 'create_room':
       if (!requireNickname(socket, player)) return;
-      createRoom(socket, wss, player, roomManager);
+      createRoom(socket, wss, player, roomManager, {
+        mode: msg.mode,
+        pigCount: msg.pigCount,
+        aiDifficulty: msg.aiDifficulty,
+        mapId: msg.mapId,
+      });
+      return;
+
+    case 'set_room_config':
+      if (!requireNickname(socket, player)) return;
+      setRoomConfig(socket, wss, player, roomManager, msg);
+      return;
+
+    case 'set_map':
+      if (!requireNickname(socket, player)) return;
+      setRoomMap(socket, wss, player, roomManager, msg.mapId);
+      return;
+
+    case 'start_game':
+      if (!requireNickname(socket, player)) return;
+      startGameNow(socket, wss, player, roomManager);
+      return;
+
+    case 'rematch':
+      if (!requireNickname(socket, player)) return;
+      rematchGame(socket, wss, player, roomManager);
       return;
 
     case 'join_room':
@@ -82,8 +103,9 @@ function handleMessage(socket, wss, msg) {
       placeBomb(socket, player, roomManager);
       return;
 
-    // powerup_collect and game_over are no longer accepted from clients.
-    // The server handles these authoritatively in the game loop.
+    case 'detonate_bomb':
+      detonateBomb(socket, player, roomManager);
+      return;
   }
 }
 
