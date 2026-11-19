@@ -1,12 +1,8 @@
 const { checkNickname } = require('./nickname');
 
 function joinLobby(players, player, nickname) {
-  //validation first: on failure there is no clean nickname to compare against
   const check = checkNickname(players, player, nickname);
-
-  if (!check.success) {
-    return check;
-  }
+  if (!check.success) return check;
 
   const nicknameExists = players.some(
     (other) =>

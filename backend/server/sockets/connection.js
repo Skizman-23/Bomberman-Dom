@@ -5,7 +5,6 @@ const { createPlayer, removePlayer, roomManager } = require('./state');
 const { broadcastRooms, removeFromRoom } = require('./rooms');
 
 function handleConnection(socket, wss) {
-  //answered pings keep the heartbeat flag true, see heartbeat.js
   socket.isAlive = true;
   socket.on('pong', () => {
     socket.isAlive = true;
@@ -13,7 +12,6 @@ function handleConnection(socket, wss) {
 
   const player = createPlayer(socket);
 
-  //listener Node turns it into an uncaught exception and the server crashes
   socket.on('error', (err) => {
     console.log(`Socket error for player ${player.id}: ${err.message}`);
     socket.terminate();
@@ -21,7 +19,6 @@ function handleConnection(socket, wss) {
 
   socket.on('message', (data) => {
     const msg = parseMessage(data);
-
     if (!msg) {
       send(socket, { type: 'error', message: 'Invalid message' });
       return;
@@ -32,11 +29,7 @@ function handleConnection(socket, wss) {
 
   socket.on('close', () => {
     removePlayer(player);
-
-    console.log(
-      `${player.nickname || `Player ${player.id}`} disconnected`,
-    );
-
+    console.log(`${player.nickname || `Player ${player.id}`} disconnected`);
     removeFromRoom(wss, player, roomManager);
   });
 
