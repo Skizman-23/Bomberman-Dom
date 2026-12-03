@@ -1,2 +1,1 @@
-export const TILE_SIZE = 50;
-export const PLAYER_SIZE = 25;
+export { TILE_SIZE, PLAYER_SIZE } from '../../shared/constants.js';
