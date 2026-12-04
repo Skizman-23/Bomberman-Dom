@@ -1,7 +1,5 @@
-// the three collectable power-up kinds
-export const POWERUP_TYPES = ['bomb', 'flame', 'speed'];
+export { POWERUP_TYPES } from '../shared/constants.js';
 
-// an item on the board, display only, the server owns spawning and collecting
 export class PowerUp {
   constructor(id, x, y, type) {
     this.id = id;

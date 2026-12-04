@@ -1,21 +1,21 @@
-// a single bomb waiting to detonate
+import { TILE_SIZE } from '../world/map/Map.js';
 
 export class Bomb {
-  constructor(id, ownerId, x, y, range, timer) {
+  constructor(id, ownerId, x, y, range, timer, px = null, py = null) {
     this.id = id;
     this.ownerId = ownerId;
     this.x = x;
     this.y = y;
+    this.px = typeof px === 'number' ? px : x * TILE_SIZE;
+    this.py = typeof py === 'number' ? py : y * TILE_SIZE;
     this.range = range;
     this.timer = timer;
   }
 
-  // count down by one fixed step
   tick(frameTime) {
     this.timer -= frameTime;
   }
 
-  // true once the countdown is over
   get expired() {
     return this.timer <= 0;
   }
