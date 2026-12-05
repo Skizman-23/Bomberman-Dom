@@ -1,32 +1,18 @@
 import { TILE_SIZE, PLAYER_SIZE } from '../world/map/Map.js';
-import { CELL_EMPTY } from '../world/map/Collision.js';
+import { BOMB_TIMER, EXPLOSION_DURATION, MAX_RANGE } from '../shared/constants.js';
+import { CLIENT_EVENTS, SERVER_EVENTS } from '../shared/events.js';
+import { sfx } from '../shared/audio.js';
 import { Bomb } from './Bomb.js';
 import { Explosion } from './Explosion.js';
 import { PowerUp, POWERUP_TYPES } from './PowerUp.js';
 
-const EXPLOSION_DURATION = 500;
-export const MAX_RANGE = 10;
-
-export function resolveBlastKind(tile, origin, tileSet) {
-  if (tile.x === origin.x && tile.y === origin.y) return 'center';
-
-  const dx = Math.sign(tile.x - origin.x);
-  const dy = Math.sign(tile.y - origin.y);
-  const hasNext = tileSet.has(`${tile.x + dx},${tile.y + dy}`);
-
-  if (dx !== 0) {
-    if (hasNext) return 'arm-h';
-    return dx > 0 ? 'tip-right' : 'tip-left';
-  }
-  if (hasNext) return 'arm-v';
-  return dy > 0 ? 'tip-down' : 'tip-up';
-}
+export { MAX_RANGE };
 
 export class BombManager {
-  constructor() {
+  constructor({ onShake } = {}) {
     this.nextId = 1;
     this.eventHandler = null;
-    this.explosionHandler = null;
+    this.onShake = onShake || null;
     this.announced = false;
   }
 
@@ -34,139 +20,175 @@ export class BombManager {
     this.eventHandler = callback;
   }
 
-  onExplosion(callback) {
-    this.explosionHandler = callback;
-  }
-
   placeBomb(player, state) {
-    if (!player?.alive || !state) return;
+    if (!player?.alive || player.ghost || player.eliminated || !state) return;
 
     const tile = this.tileOf(player);
-    for (let i = 0; i < state.bombs.length; i++) {
-      if (state.bombs[i].x === tile.x && state.bombs[i].y === tile.y) return;
-    }
+    const taken = state.bombs.some((bomb) => bomb.x === tile.x && bomb.y === tile.y);
+    if (taken) return;
 
-    this.emit({ type: 'place_bomb' });
+    this.emit({ type: CLIENT_EVENTS.PLACE_BOMB });
+  }
+
+  detonateBomb(player) {
+    if (!player?.alive || player.ghost || player.eliminated || !player.detonator) return;
+    this.emit({ type: CLIENT_EVENTS.DETONATE_BOMB });
   }
 
   update(frameTime, state, map) {
     if (!state || !map) return;
 
-    if (state.bombs.length > 0) {
-      let bombExpired = false;
-      for (let i = 0; i < state.bombs.length; i++) {
-        state.bombs[i].tick(frameTime);
-        if (state.bombs[i].expired) bombExpired = true;
-      }
-      if (bombExpired) {
-        state.bombs = state.bombs.filter((bomb) => !bomb.expired);
-        state.bombVersion++;
-      }
-    }
+    state.bombs.forEach((bomb) => bomb.tick(frameTime));
+    state.bombs = state.bombs.filter((bomb) => !bomb.expired);
 
-    if (state.explosions.length > 0) {
-      let expExpired = false;
-      for (let i = 0; i < state.explosions.length; i++) {
-        state.explosions[i].tick(frameTime);
-        if (state.explosions[i].expired) expExpired = true;
-      }
-      if (expExpired) {
-        state.explosions = state.explosions.filter((explosion) => !explosion.expired);
-        state.explosionVersion++;
-      }
-    }
+    state.explosions.forEach((explosion) => explosion.tick(frameTime));
+    state.explosions = state.explosions.filter((explosion) => !explosion.expired);
+
+    state.players.forEach((p) => p.tickInvuln?.(frameTime));
   }
 
   applyRemote(event, state) {
     if (!event || !state) return;
 
-    if (event.type === 'place_bomb') {
+    if (event.type === SERVER_EVENTS.PLACE_BOMB) {
       const range = Math.max(1, Math.min(MAX_RANGE, event.range || 1));
-      const exists = state.bombs.some((b) => b.x === event.x && b.y === event.y);
+      const bombId = event.bombId || this.newId('bomb');
+      const exists = state.bombs.some((b) => b.id === bombId || (b.x === event.x && b.y === event.y));
       if (!exists) {
         state.bombs.push(
-          new Bomb(this.newId('bomb'), event.playerId, event.x, event.y, range, 3000),
+          new Bomb(
+            bombId,
+            event.playerId,
+            event.x,
+            event.y,
+            range,
+            event.timer || BOMB_TIMER,
+            event.px,
+            event.py,
+          ),
         );
-        state.bombVersion++;
+        sfx.playBombDrop();
       }
       return;
     }
 
-    if (event.type === 'explosion') {
-      const tiles = event.tiles || [];
-      if (tiles.length > 0) {
-        const origin = tiles[0];
-        const tileSet = new Set(tiles.map((t) => `${t.x},${t.y}`));
+    if (event.type === SERVER_EVENTS.BOMB_MOVED) {
+      const bomb = state.bombs.find((b) => b.id === event.bombId);
+      if (bomb) {
+        bomb.x = event.x;
+        bomb.y = event.y;
+        if (typeof event.px === 'number') bomb.px = event.px;
+        if (typeof event.py === 'number') bomb.py = event.py;
+      }
+      return;
+    }
 
-        tiles.forEach((tile) => {
-          const kind = resolveBlastKind(tile, origin, tileSet);
-          state.explosions.push(
-            new Explosion(this.newId('exp'), tile.x, tile.y, EXPLOSION_DURATION, kind),
-          );
-        });
-        state.explosionVersion++;
+    if (event.type === SERVER_EVENTS.EXPLOSION) {
+      (event.tiles || []).forEach((tile) => {
+        state.explosions.push(
+          new Explosion(this.newId('exp'), tile.x, tile.y, EXPLOSION_DURATION),
+        );
+      });
 
-        const prevLen = state.bombs.length;
+      if (event.bombId) {
+        state.bombs = state.bombs.filter((b) => b.id !== event.bombId);
+      } else if (event.tiles && event.tiles.length > 0) {
+        const origin = event.tiles[0];
         state.bombs = state.bombs.filter(
           (b) => !(b.x === origin.x && b.y === origin.y),
         );
-        if (state.bombs.length !== prevLen) state.bombVersion++;
-
-        this.explosionHandler?.(tiles);
       }
+
+      sfx.playExplosion();
+      this.onShake?.();
       return;
     }
 
-    if (event.type === 'block_destroyed') {
+    if (event.type === SERVER_EVENTS.BLOCK_DESTROYED) {
       if (state.map) {
         state.map.tiles = state.map.tiles.filter(
           (t) => !(t.type === 'block' && t.x === event.x && t.y === event.y),
         );
-        if (state.map.grid && event.y >= 0 && event.y < state.map.height && event.x >= 0 && event.x < state.map.width) {
-          state.map.grid[event.y * state.map.width + event.x] = CELL_EMPTY;
-        }
-        state.map.blockVersion++;
       }
+      sfx.playBlockBreak();
       return;
     }
 
-    if (event.type === 'powerup_spawn') {
+    if (event.type === SERVER_EVENTS.POWERUP_SPAWN) {
       if (!POWERUP_TYPES.includes(event.powerUpType)) return;
       if (!Number.isInteger(event.x) || !Number.isInteger(event.y)) return;
-      state.powerUps.push(
-        new PowerUp(this.newId('power'), event.x, event.y, event.powerUpType),
-      );
-      state.powerUpVersion++;
+      const puId = event.id || this.newId('power');
+      if (!state.powerUps.some((p) => p.id === puId)) {
+        state.powerUps.push(new PowerUp(puId, event.x, event.y, event.powerUpType));
+      }
       return;
     }
 
-    if (event.type === 'powerup_collected') {
-      state.powerUps = state.powerUps.filter(
-        (item) => !(item.x === event.x && item.y === event.y),
+    if (event.type === SERVER_EVENTS.POWERUP_COLLECTED) {
+      state.powerUps = state.powerUps.filter((item) =>
+        event.id ? item.id !== event.id : !(item.x === event.x && item.y === event.y),
       );
-      state.powerUpVersion++;
       if (event.stats) {
         const player = state.players.get(event.playerId);
-        if (player) {
-          player.setStats(event.stats);
-        }
+        if (player) player.setStats(event.stats);
       }
+      sfx.playPowerUp();
       return;
     }
 
-    if (event.type === 'player_hit') {
+    if (event.type === SERVER_EVENTS.PLAYER_HIT) {
       const player = state.players.get(event.playerId);
       if (player) {
-        player.setServerState(event.lives, event.alive);
+        if (event.stats) {
+          player.setStats(event.stats);
+        } else {
+          player.setServerState(event.lives, event.alive, event.ghost, event.eliminated, event.invulnMs);
+        }
+        if (player.isAI && !player.alive) sfx.playPigOink();
+        else sfx.playHit();
       }
       return;
     }
 
-    if (event.type === 'game_over') {
-      const winnerId = event.winnerId ?? null;
-      if (winnerId !== null && !state.players.has(winnerId)) return;
+    if (event.type === SERVER_EVENTS.PLAYER_REVIVED) {
+      const player = state.players.get(event.playerId);
+      if (player) {
+        if (event.stats) {
+          player.setStats(event.stats);
+        } else {
+          player.setServerState(event.lives, true, false, false, event.invulnMs);
+        }
+      }
+      sfx.playGhostRevive();
+      return;
+    }
 
-      state.winner = winnerId;
+    if (event.type === SERVER_EVENTS.PLAYER_ELIMINATED) {
+      const player = state.players.get(event.playerId);
+      if (player) {
+        if (event.stats) {
+          player.setStats(event.stats);
+        } else {
+          player.setServerState(0, false, false, true, 0);
+        }
+        if (player.isAI) sfx.playPigOink();
+        else sfx.playHit();
+      }
+      return;
+    }
+
+    if (event.type === SERVER_EVENTS.PLAYER_STATS) {
+      if (event.stats) {
+        const player = state.players.get(event.playerId);
+        if (player) player.setStats(event.stats);
+      }
+      return;
+    }
+
+    if (event.type === SERVER_EVENTS.GAME_OVER) {
+      state.winner = event.winnerId ?? null;
+      state.winningTeam = event.winningTeam ?? null;
+      state.mode = event.mode || state.mode;
       this.announced = true;
     }
   }
