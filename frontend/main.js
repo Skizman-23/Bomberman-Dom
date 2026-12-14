@@ -37,10 +37,14 @@ const chatBox = new ChatBox(gameScreen.chat, {
   onSend: (text) => chat?.send(text),
   onToggle: (isOpen) => {
     engine.chatOpen = isOpen;
-    if (isOpen) engine.input.reset();
+    if (isOpen) {
+      engine.input.reset();
+      gameScreen.releaseTouchKeys();
+    }
   },
 });
-gameScreen.onToggleChat = () => chatBox.toggle();
+gameScreen.onToggleChat = () =>
+  chatBox.toggle(gameScreen.node.querySelector('#chat-toggle-btn'));
 const gameOver = new GameOverScreen(gameScreen.gameOver, { onLeave: () => leaveGame() });
 
 // Global chat lives outside the lobby screen so re-renders never wipe it.
@@ -53,7 +57,8 @@ const lobby = new LobbyScreen({
   onHost: () => rooms?.host(),
   onJoin: (roomId) => rooms?.join(roomId),
   onLeave: () => rooms?.leave(),
-  onGlobalChat: () => globalChatBox.toggle(),
+  onGlobalChat: () =>
+    globalChatBox.toggle(document.getElementById('global-chat-btn')),
 });
 
 nicknameFlow = new Lobby({
@@ -111,7 +116,9 @@ engine.onPlayers = (players) => {
 // The engine tells us once when the match is decided.
 engine.onWinner = (winnerId) => {
   const winner = engine.state.players.get(winnerId);
-  gameOver.show(winner ? winner.nickname : null);
+  chatBox.close();
+  gameScreen.releaseTouchKeys();
+  gameOver.show(winner ? winner.nickname : null, winner?.id === me.id);
 };
 
 // The server rejected a move and sent its authoritative position: snap back.
@@ -162,6 +169,8 @@ function startMatch(msg) {
     players: [...engine.state.players.values()],
     localPlayerId: me.id,
   });
+
+  gameScreen.scheduleFit();
 }
 
 // Stop listening to the current match's server events.

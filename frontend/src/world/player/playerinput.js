@@ -11,7 +11,9 @@ export class Input {
         this.bomb = false;
 
         document.addEventListener("keydown", (event) => {
-   
+            // Typing in a text field (nickname, chat) must never move the bomber.
+            if (isTextField(event.target)) return;
+
             switch (event.key) {
                 case "ArrowUp":
                     this.keys.up = true;
@@ -37,6 +39,8 @@ export class Input {
         });
 
         document.addEventListener("keyup", (event) => {
+            if (isTextField(event.target)) return;
+
             switch (event.key) {
                 case "ArrowUp":
                     this.keys.up = false;
@@ -76,4 +80,11 @@ export class Input {
         this.keys.right = false;
         this.bomb = false;
     }
+}
+
+// True for the nickname/chat inputs: those keys belong to the text field.
+function isTextField(target) {
+    return Boolean(
+        target?.closest?.("input, textarea, select, [contenteditable='true']"),
+    );
 }

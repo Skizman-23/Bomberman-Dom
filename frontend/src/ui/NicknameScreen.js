@@ -38,7 +38,18 @@ export default class NicknameScreen {
         h('div', { class: 'lobby-box' }, [
           renderMascots(),
           renderTitle(),
-          h('div', { id: 'lobby-status', class: 'lobby-status' }, [status]),
+          h(
+            'div',
+            {
+              id: 'lobby-status',
+              class: `lobby-status ${statusTone(status)}`,
+              'aria-live': 'polite',
+            },
+            [
+              h('span', { class: 'status-dot', 'aria-hidden': 'true' }),
+              h('span', {}, [status]),
+            ],
+          ),
           h('div', { id: 'lobby-error', class: 'lobby-error', role: 'alert' }, [
             error,
           ]),
@@ -51,16 +62,26 @@ export default class NicknameScreen {
               onSubmit: (event) => this.handleSubmit(event),
             },
             [
-              h('input', {
-                id: 'nickname-input',
-                type: 'text',
-                maxlength: 20,
-                placeholder: 'Enter nickname',
-                'aria-label': 'Nickname',
-                autocomplete: 'off',
-                disabled: !enabled,
-                value,
-              }),
+              h('div', { class: 'field' }, [
+                h('label', { class: 'field-label', for: 'nickname-input' }, [
+                  'Nickname',
+                ]),
+                h('div', { class: 'field-control' }, [
+                  h('span', { class: 'field-icon', 'aria-hidden': 'true' }, ['👤']),
+                  h('input', {
+                    id: 'nickname-input',
+                    type: 'text',
+                    maxlength: 20,
+                    minlength: 3,
+                    spellcheck: 'false',
+                    placeholder: 'Pick your bomber name',
+                    'aria-label': 'Nickname',
+                    autocomplete: 'off',
+                    disabled: !enabled,
+                    value,
+                  }),
+                ]),
+              ]),
               h(
                 'button',
                 {
@@ -69,8 +90,16 @@ export default class NicknameScreen {
                   class: 'btn btn-primary',
                   disabled: !enabled,
                 },
-                ['Continue'],
+                [
+                  h('span', {}, ['Enter the arena']),
+                  h('span', { 'aria-hidden': 'true' }, ['→']),
+                ],
               ),
+              h('p', { class: 'form-hint' }, [
+                '3-20 characters. Press ',
+                h('kbd', {}, ['Enter']),
+                ' to continue.',
+              ]),
             ],
           ),
         ]),
@@ -135,4 +164,11 @@ export default class NicknameScreen {
   set(patchState) {
     this.state.set({ ...this.state.get(), ...patchState });
   }
+}
+
+//a small colour cue for the connection pill
+function statusTone(status = '') {
+  if (/disconnect|failed|error|could not/i.test(status)) return 'tone-error';
+  if (/connecting|joining/i.test(status)) return 'tone-wait';
+  return '';
 }

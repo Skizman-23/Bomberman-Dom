@@ -21,6 +21,7 @@ export default class LobbyScreen {
       room: null, //public info of the room we are in
       players: [], //players currently in our room
       isHost: false,
+      selfId: null, //our own player id, so the room can mark "You"
       gameState: null, //countdown / state payload for our room
     });
 
@@ -83,6 +84,7 @@ export default class LobbyScreen {
       isHost: false,
       gameState: null,
       nickname: player?.nickname || this.state.get().nickname,
+      selfId: player?.id || this.state.get().selfId,
     });
   }
 

@@ -75,6 +75,8 @@ export class Renderer {
       return h('div', {
         key: `player-${player.id}`,
         'data-pid': String(player.id),
+        'data-name': player.nickname || 'Player',
+        title: player.nickname || 'Player',
         class: classes,
         style: `width:${PLAYER_SIZE}px;height:${PLAYER_SIZE}px;background:${PLAYER_COLORS[index % PLAYER_COLORS.length]};`,
       });

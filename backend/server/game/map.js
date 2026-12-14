@@ -2,7 +2,8 @@
 // and uses it to validate player moves.
 const TILE_SIZE = 50;
 const PLAYER_SIZE = 25;
-
+7
+ 
 class GameMap {
   constructor(width, height) {
     this.width = width;

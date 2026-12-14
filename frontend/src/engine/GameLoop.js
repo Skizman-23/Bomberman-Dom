@@ -1,14 +1,13 @@
-// Runs the game loop: fixed updates (60/s) + smooth rendering via requestAnimationFrame.
 export class GameLoop {
   constructor(update, render, performanceMonitor) {
     this.update = update;
     this.render = render;
     this.performance = performanceMonitor;
 
-    // Fixed time step: 60 updates per second (approx 16.6ms)
+    // Fixed time step: 60 updates per second
     this.step = 1000 / 60;
 
-    this._lastTime = 0;
+    this._lastTime = 0; // store time for last frame
     this._accumulator = 0;
     this._frameId = null;
     this._running = false;

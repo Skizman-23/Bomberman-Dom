@@ -35,19 +35,25 @@ export default class HUD {
       h(
         'div',
         { class: 'hud-players' },
-        players.map((player) =>
-          h(
-            'div', // every player has div
+        players.map((player) => {
+          const isLocal = player.id === localPlayerId;
+          const lives = Math.max(0, player.lives ?? 0);
+
+          return h(
+            'div',
             {
-              class: `hud-player${player.id === localPlayerId ? ' local' : ''}`, // know player local to generate a class
+              class: `hud-player${isLocal ? ' local' : ''}`,
               key: String(player.id),
+              'aria-label': `${player.nickname || 'Player'}, ${lives} ${
+                lives === 1 ? 'life' : 'lives'
+              }${isLocal ? ', you' : ''}`,
             },
             [
               h('span', { class: 'hud-name' }, [player.nickname || 'Player']),
-              renderLives(player.lives),
+              renderLives(lives),
             ]
-          )
-        )
+          );
+        })
       ),
       h('div', { class: 'hud-meta' }, meta),
     ]);
