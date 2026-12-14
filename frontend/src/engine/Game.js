@@ -7,7 +7,6 @@ import { PlayerManager } from '../world/player/PlayerManager.js';
 import { Input } from '../world/player/playerinput.js';
 import { SERVER_EVENTS } from '../shared/events.js';
 
-// Coordinates engine subsystems and manages match lifecycle
 export class GameEngine {
   constructor() {
     this.state = new GameState();
@@ -19,16 +18,17 @@ export class GameEngine {
     this.wsClient = null;
     this.chatOpen = false;
 
-    // Callbacks set by main.js
     this.onMove = null;
     this.onPlayers = null;
     this.onWinner = null;
+    this.onPerformance = null;
+    this.onExplosion = null;
 
     this._playersKey = '';
+    this._perfKey = '';
     this._finished = false;
     this._offServer = [];
 
-    // The game loop calls update() at 60fps and render() each frame
     this.loop = new GameLoop(
       (step) => this.update(step),
       () => this.render(),
@@ -36,7 +36,6 @@ export class GameEngine {
     );
   }
 
-  // Set up a new match: reset state, add players, wire server events
   init(
     container,
     { localPlayerId = 'local', players = [], map = [], wsClient = null } = {},
@@ -49,9 +48,9 @@ export class GameEngine {
     this.state.setMap(map);
 
     this._playersKey = '';
+    this._perfKey = '';
     this._finished = false;
 
-    // Add each player at their spawn position
     const list = players.length
       ? players
       : [{ id: localPlayerId, nickname: 'Player' }];
@@ -63,24 +62,21 @@ export class GameEngine {
       }
     }
 
-    // BombManager handles bomb display and placement requests
     this.gameplay = new BombManager();
     this.gameplay.onEvent((fact) => this.wsClient?.send(fact));
+    this.gameplay.onExplosion(() => this.onExplosion?.());
     this.listenToServer();
 
     this.renderer = new Renderer(container);
   }
 
-  // Update a remote player's position sent by server
   setPlayerPosition(id, x, y) {
     const player = this.state.players.get(id);
     if (player) {
-      player.x = x;
-      player.y = y;
+      player.updatePosition(x, y);
     }
   }
 
-  // Listen for authoritative game events and player disconnects
   listenToServer() {
     const gameEvents = [
       SERVER_EVENTS.PLACE_BOMB,
@@ -100,7 +96,6 @@ export class GameEngine {
       )
       .filter(Boolean);
 
-    // Remove disconnected players
     const offLeft = this.wsClient?.on(SERVER_EVENTS.PLAYER_LEFT, (msg) => {
       if (msg.playerId !== this.state.localPlayerId) {
         this.state.players.delete(msg.playerId);
@@ -109,40 +104,40 @@ export class GameEngine {
     if (offLeft) this._offServer.push(offLeft);
   }
 
-  // Start the game loop
   start() {
     this.loop.start();
   }
 
-  // Runs on fixed 60fps ticks: update timers and handle local input
   update(step) {
     this.gameplay?.update(step, this.state, this.state.map);
+
+    for (const player of this.state.players.values()) {
+      player.updateVisual(step);
+    }
 
     if (this.chatOpen || this._finished) return;
 
     const player = this.state.players.get(this.state.localPlayerId);
     if (!player?.alive || !this.state.map) return;
 
-    // Drop bomb on space press
     if (this.input.consumeBomb()) {
       this.gameplay?.placeBomb(player, this.state);
     }
 
-    // Send direction to server (server computes new position)
     const { dx, dy } = this.input.getDirection();
     if (!dx && !dy) return;
 
+    player.setFacing(dx, dy);
     this.onMove?.(dx, dy);
   }
 
-  // Draw board and notify UI callbacks
   render() {
     this.notifyPlayers();
+    this.notifyPerformance();
     this.notifyWinner();
     this.renderer?.render(this.state);
   }
 
-  // Notify HUD when player lives or alive status change
   notifyPlayers() {
     const players = [...this.state.players.values()];
     const key = players.map((p) => `${p.id}:${p.lives}:${p.alive}`).join('|');
@@ -153,14 +148,21 @@ export class GameEngine {
     }
   }
 
-  // Notify UI once when the match winner is decided
+  notifyPerformance() {
+    const { fps, frameTime } = this.performance;
+    const key = `${fps}:${frameTime}`;
+    if (key !== this._perfKey) {
+      this._perfKey = key;
+      this.onPerformance?.({ fps, frameTime });
+    }
+  }
+
   notifyWinner() {
     if (this._finished || !this.gameplay?.announced) return;
     this._finished = true;
     this.onWinner?.(this.state.winner);
   }
 
-  // Stop loop, remove listeners, and clean up DOM
   destroy() {
     this.loop.stop();
     this._offServer.forEach((off) => off());

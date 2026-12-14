@@ -2,9 +2,12 @@
   "name": "bomberman-dom",
   "private": true,
   "scripts": {
-    "dev": "trap 'kill 0 2>/dev/null' EXIT INT TERM; npm run dev:backend & npm run dev:frontend & wait",
-    "dev:backend": "npm --prefix backend start",
-    "dev:frontend": "npm --prefix frontend start",
-    "dev:stop": "fuser -k 3000/tcp 8080/tcp 2>/dev/null || true"
+    "dev": "node backend/server/server.js",
+    "start": "node backend/server/server.js",
+    "build": "node -e \"console.log('Bomberman DOM ready')\"",
+    "lint": "node --check backend/server/server.js && node --check frontend/main.js"
+  },
+  "dependencies": {
+    "ws": "^8.22.0"
   }
 }

@@ -1,11 +1,22 @@
 import { h, render } from '../../framework/src/index.js';
+import { chatIconSvg, leaveIconSvg, bombBtnSvg } from '../engine/Sprites.js';
 
 export default class GameScreen {
   constructor(root = document.getElementById('app'), { onLeave } = {}) {
     this.onLeave = onLeave || null;
+    this._shakeTimer = null;
+
     this.node = render(
       h('section', { id: 'game-screen', class: 'game-screen hidden' }, [
-        // top message, e.g. "You Lose" once our own hearts run out
+        h('div', {
+          id: 'perf-corner',
+          class: 'perf-corner',
+          'aria-hidden': 'true',
+        }, [
+          h('span', { class: 'perf-fps' }, ['60 FPS']),
+          h('span', { class: 'perf-sep' }, ['·']),
+          h('span', { class: 'perf-ms' }, ['16.67 ms']),
+        ]),
         h('div', {
           id: 'player-status',
           class: 'player-status hidden',
@@ -21,7 +32,7 @@ export default class GameScreen {
               type: 'button',
               onClick: () => this.onToggleChat?.(),
             }, [
-              h('span', { 'aria-hidden': 'true' }, ['💬']),
+              chatIconSvg(),
               h('span', {}, ['Chat']),
             ]),
             h('button', {
@@ -30,7 +41,7 @@ export default class GameScreen {
               type: 'button',
               onClick: () => this.onLeave?.(),
             }, [
-              h('span', { 'aria-hidden': 'true' }, ['🚪']),
+              leaveIconSvg(),
               h('span', {}, ['Leave']),
             ]),
           ]),
@@ -46,7 +57,6 @@ export default class GameScreen {
             h('span', {}, ['Bomb']),
           ]),
           h('span', { class: 'hint' }, [
-            h('span', {}, ['💬']),
             h('span', {}, ['Chat pauses input']),
           ]),
         ]),
@@ -88,14 +98,14 @@ export default class GameScreen {
             'data-key': ' ',
             'aria-label': 'Drop bomb',
           }, [
-            h('span', { class: 'bomb-btn-icon', 'aria-hidden': 'true' }, ['💣']),
+            bombBtnSvg(),
             h('span', { class: 'bomb-btn-label' }, ['Bomb']),
           ]),
         ]),
         h('div', { id: 'chat', class: 'chat' }),
         h('div', { id: 'game-over', class: 'game-over hidden' }),
       ]),
-      root
+      root,
     );
 
     this.board = this.node.querySelector('#board');
@@ -104,9 +114,9 @@ export default class GameScreen {
     this.gameOver = this.node.querySelector('#game-over');
     this.status = this.node.querySelector('#player-status');
     this.touchControls = this.node.querySelector('.touch-controls');
+    this.perfFps = this.node.querySelector('.perf-fps');
+    this.perfMs = this.node.querySelector('.perf-ms');
 
-    // On-screen D-pad: press/release is translated into the same key events
-    // the keyboard input already understands, so no engine changes are needed.
     this._touchPointers = new Map();
     this._onTouchDown = (event) => {
       const btn = event.target.closest?.('.touch-btn[data-key]');
@@ -133,8 +143,6 @@ export default class GameScreen {
     this._onResize = () => this.scheduleFit();
     window.addEventListener('resize', this._onResize);
 
-    // The board is created when a match starts; refit whenever it appears or
-    // the HUD/hints change height, and after the display fonts have loaded.
     this._boardObserver = new MutationObserver(() => this.scheduleFit());
     this._boardObserver.observe(this.board, { childList: true });
 
@@ -143,6 +151,22 @@ export default class GameScreen {
     this._resizeObserver.observe(this.node.querySelector('.game-hints'));
 
     document.fonts?.ready.then(() => this.scheduleFit()).catch(() => {});
+  }
+
+  updatePerformance({ fps = 0, frameTime = 0 } = {}) {
+    if (this.perfFps) this.perfFps.textContent = `${fps || 60} FPS`;
+    if (this.perfMs) this.perfMs.textContent = `${(frameTime || 16.67).toFixed(2)} ms`;
+  }
+
+  shake() {
+    if (!this.board) return;
+    this.board.classList.remove('is-shaking');
+    void this.board.offsetWidth;
+    this.board.classList.add('is-shaking');
+    clearTimeout(this._shakeTimer);
+    this._shakeTimer = setTimeout(() => {
+      this.board?.classList.remove('is-shaking');
+    }, 220);
   }
 
   show() {
@@ -172,21 +196,18 @@ export default class GameScreen {
     this.sendKey(entry.key, 'keyup');
   }
 
-  // Used when chat opens or the match ends: never leave a key stuck down.
   releaseTouchKeys() {
     for (const pointerId of [...this._touchPointers.keys()]) {
       this.releaseTouchPointer(pointerId);
     }
   }
 
-  // show a short message at the very top of the game screen
   showMessage(text) {
     this.status.textContent = text;
     this.status.classList.remove('hidden');
     this.scheduleFit();
   }
 
-  // hide the top message again
   hideMessage() {
     this.status.textContent = '';
     this.status.classList.add('hidden');
@@ -202,8 +223,6 @@ export default class GameScreen {
     });
   }
 
-  // Scale the fixed 750x650 board so it always fits the window, without
-  // touching any of the in-game pixel coordinates.
   fitBoard() {
     const board = this.node.querySelector('#game-board');
     if (!board || this.node.classList.contains('hidden')) return;
@@ -221,7 +240,6 @@ export default class GameScreen {
       this.status && !this.status.classList.contains('hidden'),
     );
     const hintsVisible = Boolean(hints && hints.offsetHeight > 0);
-    // Absolutely positioned controls (short landscape) take no vertical room.
     const touchInFlow = Boolean(
       touch && getComputedStyle(touch).position !== 'absolute',
     );
@@ -229,7 +247,7 @@ export default class GameScreen {
 
     const availableWidth = this.node.clientWidth - 12;
     const visibleRows =
-      2 + // game-top + board
+      2 +
       (statusVisible ? 1 : 0) +
       (hintsVisible ? 1 : 0) +
       (touchInFlow ? 1 : 0);
@@ -241,7 +259,7 @@ export default class GameScreen {
       (footer?.offsetHeight || 0) +
       appPad +
       rowGap * (visibleRows - 1) +
-      36; // board margins
+      36;
     const availableHeight = window.innerHeight - chrome;
 
     const scale = Math.min(

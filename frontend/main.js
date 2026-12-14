@@ -120,6 +120,8 @@ engine.onWinner = (winnerId) => {
   gameScreen.releaseTouchKeys();
   gameOver.show(winner ? winner.nickname : null, winner?.id === me.id);
 };
+engine.onPerformance = (stats) => gameScreen.updatePerformance(stats);
+engine.onExplosion = () => gameScreen.shake();
 
 // The server rejected a move and sent its authoritative position: snap back.
 client.on(SERVER_EVENTS.ERROR, (msg) => {

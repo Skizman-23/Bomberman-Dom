@@ -1,8 +1,14 @@
-import { render } from "./render.js";
+import { render, isSvgContainer } from "./render.js";
 import { isEventProp, eventName } from "../events.js";
 import { setAttribute } from "./attributes.js";
 
+const SVG_NS = "http://www.w3.org/2000/svg";
+
 export function patch(oldVNode, newVNode, domNode) {
+    if (oldVNode === newVNode) {
+        return domNode;
+    }
+
     if (newVNode === null || newVNode === undefined || newVNode === false) {
         domNode.remove();
         return null;
@@ -26,53 +32,50 @@ export function patch(oldVNode, newVNode, domNode) {
     }
 
     // 3- both is elements
-    // -compare old & new list with keys & keep same order
     updateAttributes(oldVNode.attrs, newVNode.attrs, domNode);
-    // - 
     patchChildren(oldVNode.children, newVNode.children, domNode);
 
     return domNode;
 }
 
+function createTempContainer(isSvg) {
+    return isSvg
+        ? document.createElementNS(SVG_NS, "svg")
+        : document.createElement("div");
+}
+
 function replaceNode(vnode, domNode) {
-    const temp = document.createElement("div");
-    render(vnode, temp);
+    const isSvg = isSvgContainer(domNode.parentNode);
+    const temp = createTempContainer(isSvg);
+    render(vnode, temp, isSvg);
     const newNode = temp.firstChild;
     domNode.replaceWith(newNode);
     return newNode;
 }
 
-
 function patchChildren(oldChildren, newChildren, domNode) {
-
-    // check if childs has keys
     const hasKeys =
         newChildren.length > 0 &&
         newChildren.every(
             child => child && child.attrs && child.attrs.key !== undefined
         );
 
-    // havink keys
     if (hasKeys) {
         patchKeyedChildren(oldChildren, newChildren, domNode);
         return;
     }
 
-
-    // not havink keys ; index methode
-    // old = [a,b,c] , new = [a,x]
-    const max = Math.max(oldChildren.length, newChildren.length);//old
-    const toRemove = []; // resolve indexing probleme
+    const max = Math.max(oldChildren.length, newChildren.length);
+    const toRemove = [];
 
     for (let i = 0; i < max; i++) {
         const oldChild = oldChildren[i];
         const newChild = newChildren[i];
         const domChild = domNode.childNodes[i];
 
-        // 1- new child didn't exixt in old
         if (oldChild === undefined) {
             render(newChild, domNode);
-        } else if (newChild === undefined) { // exist in old , no in new
+        } else if (newChild === undefined) {
             toRemove.push(domChild);
         } else {
             patch(oldChild, newChild, domChild);
@@ -85,12 +88,12 @@ function patchChildren(oldChildren, newChildren, domNode) {
 }
 
 function patchKeyedChildren(oldChildren, newChildren, domNode) {
-
     const oldByKey = {};
+    const isSvg = isSvgContainer(domNode);
 
-    // store old elements
-    for (let i = 0; i < oldChildren.length; i++) { // [a,b,c]
+    for (let i = 0; i < oldChildren.length; i++) {
         const child = oldChildren[i];
+        if (!child?.attrs || child.attrs.key === undefined) continue;
 
         oldByKey[child.attrs.key] = {
             vnode: child,
@@ -98,12 +101,10 @@ function patchKeyedChildren(oldChildren, newChildren, domNode) {
         };
     }
 
-    // finding new keys
     const newKeys = new Set(
-        newChildren.map(child => child.attrs.key) // store keys of childs
+        newChildren.map(child => child.attrs.key)
     );
 
-    // removing deleted nodes
     for (const key in oldByKey) {
         if (!newKeys.has(key)) {
             oldByKey[key].node.remove();
@@ -112,33 +113,29 @@ function patchKeyedChildren(oldChildren, newChildren, domNode) {
 
     let previousNode = null;
 
-    for (const newChild of newChildren) { // [a,x,b]
+    for (const newChild of newChildren) {
         const key = newChild.attrs.key;
-        const existing = oldByKey[key]; // [a,b,c]
+        const existing = oldByKey[key];
         let currentNode;
 
-        if (existing) { // check if new key is exist in oldkeys
+        if (existing) {
             patch(existing.vnode, newChild, existing.node);
             currentNode = existing.node;
         } else {
-            const temp = document.createElement("div");
-            render(newChild, temp);
+            const temp = createTempContainer(isSvg);
+            render(newChild, temp, isSvg);
             currentNode = temp.firstChild;
         }
 
-        let nextNode;
-
-        if (previousNode === null) {
-            nextNode = domNode.firstChild;
-        } else {
-            nextNode = previousNode.nextSibling;
-        }
+        const nextNode = previousNode === null
+            ? domNode.firstChild
+            : previousNode.nextSibling;
 
         if (currentNode !== nextNode) {
             if (previousNode === null) {
                 domNode.insertBefore(currentNode, domNode.firstChild);
             } else {
-                previousNode.after(currentNode); // [a,x]
+                previousNode.after(currentNode);
             }
         }
 
@@ -147,20 +144,17 @@ function patchKeyedChildren(oldChildren, newChildren, domNode) {
 }
 
 function updateAttributes(oldAttrs, newAttrs, element) {
-
-    // check news, add or update
     for (const [name, value] of Object.entries(newAttrs)) {
         if (name === "key") continue;
 
-        if (isEventProp(name)) { // onCLick , onInput , onChange
-            if (oldAttrs[name] !== value) { // oldFunction != newFunction
-                if (oldAttrs[name]) { 
-                    element.removeEventListener( // remove old event
+        if (isEventProp(name)) {
+            if (oldAttrs[name] !== value) {
+                if (oldAttrs[name]) {
+                    element.removeEventListener(
                         eventName(name),
                         oldAttrs[name]
                     );
                 }
-                // add new event
                 element.addEventListener(eventName(name), value);
             }
         } else if (name === "checked") {
@@ -172,7 +166,6 @@ function updateAttributes(oldAttrs, newAttrs, element) {
         }
     }
 
-    // check old, check deleted attrs
     for (const name of Object.keys(oldAttrs)) {
         if (name === "key" || name in newAttrs) continue;
 
