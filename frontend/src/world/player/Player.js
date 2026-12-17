@@ -10,8 +10,10 @@ export class Player {
         this.nickname = nickname
         this.x = x
         this.y = y
-        this.renderX = x
-        this.renderY = y
+        this.prevX = x
+        this.prevY = y
+        this.serverX = x
+        this.serverY = y
         this.facing = 'down'
         this.lastMoveAt = 0
         this.hitUntil = 0
@@ -23,48 +25,64 @@ export class Player {
     get bombs() { return this.#bombs }
     get flameRange() { return this.#flameRange }
 
+    isMovingAt(now) {
+        return this.#alive && (now - this.lastMoveAt) < 115
+    }
+
+    isHitAt(now) {
+        return this.#alive && now < this.hitUntil
+    }
+
     get isMoving() {
-        return this.#alive && (performance.now() - this.lastMoveAt) < 115
+        return this.isMovingAt(performance.now())
     }
 
     get isHit() {
-        return this.#alive && performance.now() < this.hitUntil
+        return this.isHitAt(performance.now())
     }
 
     setFacing(dx, dy) {
-        if (Math.abs(dx) > Math.abs(dy)) {
+        if (dx !== 0) {
             this.facing = dx > 0 ? 'right' : 'left'
         } else if (dy !== 0) {
             this.facing = dy > 0 ? 'down' : 'up'
         }
     }
 
+    capturePrev() {
+        this.prevX = this.x
+        this.prevY = this.y
+    }
+
+    // Online mode: buffer authoritative server position, then interpolate per fixed tick.
     updatePosition(x, y) {
-        const dx = x - this.x
-        const dy = y - this.y
+        const dx = x - this.serverX
+        const dy = y - this.serverY
         if (dx !== 0 || dy !== 0) {
             this.setFacing(dx, dy)
             this.lastMoveAt = performance.now()
         }
-        if (Math.hypot(x - this.renderX, y - this.renderY) > 40) {
-            this.renderX = x
-            this.renderY = y
+        this.serverX = x
+        this.serverY = y
+        if (Math.hypot(x - this.x, y - this.y) > 40) {
+            this.x = x
+            this.y = y
+            this.prevX = x
+            this.prevY = y
         }
-        this.x = x
-        this.y = y
     }
 
-    updateVisual(step) {
-        const dx = this.x - this.renderX
-        const dy = this.y - this.renderY
-        if (Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05) {
-            this.renderX = this.x
-            this.renderY = this.y
+    syncTowardServer() {
+        const dx = this.serverX - this.x
+        const dy = this.serverY - this.y
+        if (dx === 0 && dy === 0) return
+        if (Math.abs(dx) < 0.25 && Math.abs(dy) < 0.25) {
+            this.x = this.serverX
+            this.y = this.serverY
             return
         }
-        const alpha = 1 - Math.exp(-0.48 * (step / 16.67))
-        this.renderX += dx * alpha
-        this.renderY += dy * alpha
+        this.x += dx * 0.65
+        this.y += dy * 0.65
     }
 
     setServerState(lives, alive) {

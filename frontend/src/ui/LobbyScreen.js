@@ -1,31 +1,29 @@
 import { render, patch, State } from '../../framework/src/index.js';
 import { renderLobby } from './LobbyView.js';
 
-//lobby logic: owns the State and the public API, wires events, and patches the DOM.
-//all rendering lives in LobbyView, which is pure.
 export default class LobbyScreen {
-  constructor({ onHost, onJoin, onLeave, onGlobalChat } = {}) {
+  constructor({ onHost, onJoin, onLeave, onGlobalChat, onPlayBots } = {}) {
     this.onHost = onHost;
     this.onJoin = onJoin;
     this.onLeave = onLeave;
     this.onGlobalChat = onGlobalChat;
+    this.onPlayBots = onPlayBots;
 
     this.root = document.getElementById('app');
 
     this.state = new State({
       visible: false,
-      view: 'menu', // 'menu' | 'join' | 'room'
+      view: 'menu',
       nickname: '',
       error: '',
       rooms: [],
-      room: null, //public info of the room we are in
-      players: [], //players currently in our room
+      room: null,
+      players: [],
       isHost: false,
-      selfId: null, //our own player id, so the room can mark "You"
-      gameState: null, //countdown / state payload for our room
+      selfId: null,
+      gameState: null,
     });
 
-    //handlers the view turns into onClick props, so the view stays pure
     this.handlers = {
       onHost: () => this.onHost?.(),
       onJoin: (roomId) => this.onJoin?.(roomId),
@@ -33,6 +31,7 @@ export default class LobbyScreen {
       onShowJoin: () => this.setView('join'),
       onShowMenu: () => this.setView('menu'),
       onGlobalChat: () => this.onGlobalChat?.(),
+      onPlayBots: () => this.onPlayBots?.(),
     };
 
     this.oldVNode = null;
@@ -42,7 +41,6 @@ export default class LobbyScreen {
     this.update();
   }
 
-  //patch is fed a fresh vnode tree each time the state changes
   update() {
     const next = renderLobby(this.state.get(), this.handlers);
 

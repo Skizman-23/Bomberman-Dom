@@ -3,8 +3,10 @@ import { GameState } from './GameState.js';
 import { Performance } from './Performance.js';
 import { Renderer } from './Renderer.js';
 import { BombManager } from '../gameplay/BombManager.js';
+import { OfflineMatch } from '../gameplay/OfflineMatch.js';
 import { PlayerManager } from '../world/player/PlayerManager.js';
 import { Input } from '../world/player/playerinput.js';
+import { resolveCornerSlide } from '../world/map/Collision.js';
 import { SERVER_EVENTS } from '../shared/events.js';
 
 export class GameEngine {
@@ -13,6 +15,8 @@ export class GameEngine {
     this.performance = new Performance();
     this.renderer = null;
     this.gameplay = null;
+    this.offline = null;
+    this.mode = 'online';
     this.players = new PlayerManager();
     this.input = new Input();
     this.wsClient = null;
@@ -24,31 +28,32 @@ export class GameEngine {
     this.onPerformance = null;
     this.onExplosion = null;
 
-    this._playersKey = '';
-    this._perfKey = '';
+    this._lastPlayersCount = -1;
+    this._lastPlayersHash = 0;
     this._finished = false;
     this._offServer = [];
 
     this.loop = new GameLoop(
       (step) => this.update(step),
-      () => this.render(),
+      (alpha) => this.render(alpha),
       this.performance,
     );
   }
 
   init(
     container,
-    { localPlayerId = 'local', players = [], map = [], wsClient = null } = {},
+    { localPlayerId = 'local', players = [], map = [], wsClient = null, mode = 'online' } = {},
   ) {
     this.destroy();
     this.state.reset();
     this.state.localPlayerId = localPlayerId;
+    this.mode = mode;
     if (wsClient) this.wsClient = wsClient;
 
     this.state.setMap(map);
 
-    this._playersKey = '';
-    this._perfKey = '';
+    this._lastPlayersCount = -1;
+    this._lastPlayersHash = 0;
     this._finished = false;
 
     const list = players.length
@@ -63,9 +68,15 @@ export class GameEngine {
     }
 
     this.gameplay = new BombManager();
-    this.gameplay.onEvent((fact) => this.wsClient?.send(fact));
     this.gameplay.onExplosion(() => this.onExplosion?.());
-    this.listenToServer();
+
+    if (mode === 'offline') {
+      this.offline = new OfflineMatch();
+    } else {
+      this.offline = null;
+      this.gameplay.onEvent((fact) => this.wsClient?.send(fact));
+      this.listenToServer();
+    }
 
     this.renderer = new Renderer(container);
   }
@@ -109,11 +120,17 @@ export class GameEngine {
   }
 
   update(step) {
-    this.gameplay?.update(step, this.state, this.state.map);
+    if (this.mode === 'offline' && this.offline) {
+      this.offline.update(step, this.state, this.input, this.gameplay, this.onExplosion);
+      return;
+    }
 
     for (const player of this.state.players.values()) {
-      player.updateVisual(step);
+      player.capturePrev();
+      player.syncTowardServer();
     }
+
+    this.gameplay?.update(step, this.state, this.state.map);
 
     if (this.chatOpen || this._finished) return;
 
@@ -124,37 +141,54 @@ export class GameEngine {
       this.gameplay?.placeBomb(player, this.state);
     }
 
-    const { dx, dy } = this.input.getDirection();
-    if (!dx && !dy) return;
+    const dir = this.input.getDirection();
+    if (dir.dx === 0 && dir.dy === 0) return;
 
-    player.setFacing(dx, dy);
-    this.onMove?.(dx, dy);
+    const slid = resolveCornerSlide(
+      player.x,
+      player.y,
+      dir.dx,
+      dir.dy,
+      player.speed,
+      this.state.map,
+    );
+
+    const sendDx = slid.dx || dir.dx;
+    const sendDy = slid.dy || dir.dy;
+    player.setFacing(dir.dx, dir.dy);
+    this.onMove?.(sendDx, sendDy);
   }
 
-  render() {
+  render(alpha = 1) {
     this.notifyPlayers();
     this.notifyPerformance();
     this.notifyWinner();
-    this.renderer?.render(this.state);
+    this.renderer?.render(this.state, alpha);
   }
 
+  // Zero-allocation dirty check on steady frames
   notifyPlayers() {
-    const players = [...this.state.players.values()];
-    const key = players.map((p) => `${p.id}:${p.lives}:${p.alive}`).join('|');
+    const count = this.state.players.size;
+    let hash = count;
+    let shift = 1;
+    for (const p of this.state.players.values()) {
+      hash = (hash * 31 + (p.lives | 0) * 2 + (p.alive ? 1 : 0) + shift) | 0;
+      shift++;
+    }
 
-    if (key !== this._playersKey) {
-      this._playersKey = key;
-      this.onPlayers?.(players);
+    if (count !== this._lastPlayersCount || hash !== this._lastPlayersHash) {
+      this._lastPlayersCount = count;
+      this._lastPlayersHash = hash;
+      this.onPlayers?.([...this.state.players.values()]);
     }
   }
 
   notifyPerformance() {
-    const { fps, frameTime } = this.performance;
-    const key = `${fps}:${frameTime}`;
-    if (key !== this._perfKey) {
-      this._perfKey = key;
-      this.onPerformance?.({ fps, frameTime });
-    }
+    if (!this.performance.consumeDirty()) return;
+    this.onPerformance?.({
+      fps: this.performance.fps,
+      frameTime: this.performance.frameTime,
+    });
   }
 
   notifyWinner() {
@@ -168,6 +202,7 @@ export class GameEngine {
     this._offServer.forEach((off) => off());
     this._offServer = [];
     this.gameplay = null;
+    this.offline = null;
     this.renderer?.destroy();
     this.renderer = null;
     this.players = new PlayerManager();

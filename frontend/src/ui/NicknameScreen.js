@@ -9,8 +9,9 @@ import { renderMascots, renderTitle } from './components/Branding.js';
 //nickname entry screen: the whole box is a vnode tree, redrawn from a State
 //whenever status / error / enabled / value / visible change
 export default class NicknameScreen {
-  constructor({ onSubmit } = {}) {
+  constructor({ onSubmit, onPlayBots } = {}) {
     this.onSubmit = onSubmit;
+    this.onPlayBots = onPlayBots;
     this.root = document.getElementById('app');
 
     this.state = new State({
@@ -93,6 +94,23 @@ export default class NicknameScreen {
                 [
                   h('span', {}, ['Enter the arena']),
                   h('span', { 'aria-hidden': 'true' }, ['→']),
+                ],
+              ),
+              h(
+                'button',
+                {
+                  id: 'offline-bots-btn',
+                  type: 'button',
+                  class: 'btn btn-secondary',
+                  onClick: () => {
+                    const input = document.getElementById('nickname-input');
+                    const name = input?.value?.trim() || 'You';
+                    this.onPlayBots?.(name);
+                  },
+                },
+                [
+                  h('span', { 'aria-hidden': 'true' }, ['🤖']),
+                  h('span', {}, ['Play vs Bots (Offline)']),
                 ],
               ),
               h('p', { class: 'form-hint' }, [

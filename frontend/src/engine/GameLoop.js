@@ -4,19 +4,17 @@ export class GameLoop {
     this.render = render;
     this.performance = performanceMonitor;
 
-    // Fixed time step: 60 updates per second
     this.step = 1000 / 60;
+    this.maxDelta = 120;
 
-    this._lastTime = 0; // store time for last frame
+    this._lastTime = 0;
     this._accumulator = 0;
     this._frameId = null;
     this._running = false;
 
-    // Bind loop method to keep 'this' context
     this._loop = this._loop.bind(this);
   }
 
-  // Start the game loop
   start() {
     if (this._running) return;
     this._running = true;
@@ -25,7 +23,6 @@ export class GameLoop {
     this._frameId = requestAnimationFrame(this._loop);
   }
 
-  // Stop the game loop
   stop() {
     this._running = false;
     if (this._frameId !== null) {
@@ -34,32 +31,26 @@ export class GameLoop {
     }
   }
 
-  // Main frame: run fixed updates, render, and schedule next frame
   _loop(now) {
     if (!this._running) return;
 
-    // Time passed since last frame
     let delta = now - this._lastTime;
     this._lastTime = now;
 
-    // Avoid spiral of death if tab was inactive (max 200ms)
-    if (delta > 200) delta = 200;
+    if (delta > this.maxDelta) delta = this.maxDelta;
+    if (delta < 0) delta = 0;
 
     this._accumulator += delta;
 
-    // Run fixed updates to catch up with elapsed time
     while (this._accumulator >= this.step) {
       this.update(this.step);
       this._accumulator -= this.step;
     }
 
-    // Draw game on screen
-    this.render();
+    const alpha = this._accumulator / this.step;
+    this.render(alpha < 0 ? 0 : alpha > 1 ? 1 : alpha);
 
-    // Measure FPS
-    this.performance.measure();
-
-    // Schedule next frame
+    this.performance.measure(now);
     this._frameId = requestAnimationFrame(this._loop);
   }
 }

@@ -1,4 +1,5 @@
 import { TILE_SIZE, PLAYER_SIZE } from '../world/map/Map.js';
+import { CELL_EMPTY } from '../world/map/Collision.js';
 import { Bomb } from './Bomb.js';
 import { Explosion } from './Explosion.js';
 import { PowerUp, POWERUP_TYPES } from './PowerUp.js';
@@ -6,7 +7,7 @@ import { PowerUp, POWERUP_TYPES } from './PowerUp.js';
 const EXPLOSION_DURATION = 500;
 export const MAX_RANGE = 10;
 
-function resolveBlastKind(tile, origin, tileSet) {
+export function resolveBlastKind(tile, origin, tileSet) {
   if (tile.x === origin.x && tile.y === origin.y) return 'center';
 
   const dx = Math.sign(tile.x - origin.x);
@@ -41,8 +42,9 @@ export class BombManager {
     if (!player?.alive || !state) return;
 
     const tile = this.tileOf(player);
-    const taken = state.bombs.some((bomb) => bomb.x === tile.x && bomb.y === tile.y);
-    if (taken) return;
+    for (let i = 0; i < state.bombs.length; i++) {
+      if (state.bombs[i].x === tile.x && state.bombs[i].y === tile.y) return;
+    }
 
     this.emit({ type: 'place_bomb' });
   }
@@ -50,11 +52,29 @@ export class BombManager {
   update(frameTime, state, map) {
     if (!state || !map) return;
 
-    state.bombs.forEach((bomb) => bomb.tick(frameTime));
-    state.bombs = state.bombs.filter((bomb) => !bomb.expired);
+    if (state.bombs.length > 0) {
+      let bombExpired = false;
+      for (let i = 0; i < state.bombs.length; i++) {
+        state.bombs[i].tick(frameTime);
+        if (state.bombs[i].expired) bombExpired = true;
+      }
+      if (bombExpired) {
+        state.bombs = state.bombs.filter((bomb) => !bomb.expired);
+        state.bombVersion++;
+      }
+    }
 
-    state.explosions.forEach((explosion) => explosion.tick(frameTime));
-    state.explosions = state.explosions.filter((explosion) => !explosion.expired);
+    if (state.explosions.length > 0) {
+      let expExpired = false;
+      for (let i = 0; i < state.explosions.length; i++) {
+        state.explosions[i].tick(frameTime);
+        if (state.explosions[i].expired) expExpired = true;
+      }
+      if (expExpired) {
+        state.explosions = state.explosions.filter((explosion) => !explosion.expired);
+        state.explosionVersion++;
+      }
+    }
   }
 
   applyRemote(event, state) {
@@ -67,6 +87,7 @@ export class BombManager {
         state.bombs.push(
           new Bomb(this.newId('bomb'), event.playerId, event.x, event.y, range, 3000),
         );
+        state.bombVersion++;
       }
       return;
     }
@@ -83,10 +104,14 @@ export class BombManager {
             new Explosion(this.newId('exp'), tile.x, tile.y, EXPLOSION_DURATION, kind),
           );
         });
+        state.explosionVersion++;
 
+        const prevLen = state.bombs.length;
         state.bombs = state.bombs.filter(
           (b) => !(b.x === origin.x && b.y === origin.y),
         );
+        if (state.bombs.length !== prevLen) state.bombVersion++;
+
         this.explosionHandler?.(tiles);
       }
       return;
@@ -97,6 +122,10 @@ export class BombManager {
         state.map.tiles = state.map.tiles.filter(
           (t) => !(t.type === 'block' && t.x === event.x && t.y === event.y),
         );
+        if (state.map.grid && event.y >= 0 && event.y < state.map.height && event.x >= 0 && event.x < state.map.width) {
+          state.map.grid[event.y * state.map.width + event.x] = CELL_EMPTY;
+        }
+        state.map.blockVersion++;
       }
       return;
     }
@@ -107,6 +136,7 @@ export class BombManager {
       state.powerUps.push(
         new PowerUp(this.newId('power'), event.x, event.y, event.powerUpType),
       );
+      state.powerUpVersion++;
       return;
     }
 
@@ -114,6 +144,7 @@ export class BombManager {
       state.powerUps = state.powerUps.filter(
         (item) => !(item.x === event.x && item.y === event.y),
       );
+      state.powerUpVersion++;
       if (event.stats) {
         const player = state.players.get(event.playerId);
         if (player) {

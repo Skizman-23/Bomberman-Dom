@@ -169,6 +169,11 @@ export default class GameScreen {
     }, 220);
   }
 
+  setOffline(isOffline) {
+    const chatBtn = this.node.querySelector('#chat-toggle-btn');
+    if (chatBtn) chatBtn.classList.toggle('hidden', Boolean(isOffline));
+  }
+
   show() {
     this.node.classList.remove('hidden');
     document.body.classList.add('in-game');

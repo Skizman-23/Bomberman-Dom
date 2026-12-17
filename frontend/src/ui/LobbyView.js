@@ -109,6 +109,23 @@ function renderMenu(handlers) {
         h('span', { class: 'mode-arrow', 'aria-hidden': 'true' }, ['›']),
       ],
     ),
+    h(
+      'button',
+      {
+        id: 'play-bots-btn',
+        class: 'btn btn-secondary btn-block mode-card mode-bots',
+        type: 'button',
+        onClick: () => handlers.onPlayBots?.(),
+      },
+      [
+        h('span', { class: 'mode-icon', 'aria-hidden': 'true' }, ['🤖']),
+        h('span', { class: 'mode-copy' }, [
+          h('span', { class: 'mode-title' }, ['Play vs Bots']),
+          h('span', { class: 'mode-sub' }, ['Instant solo match against 3 AI opponents']),
+        ]),
+        h('span', { class: 'mode-arrow', 'aria-hidden': 'true' }, ['›']),
+      ],
+    ),
   ]);
 }
 

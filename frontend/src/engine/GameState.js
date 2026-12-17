@@ -1,31 +1,35 @@
-// Holds all game data for display (the server is the source of truth).
+import { buildMapGrid } from '../world/map/Collision.js';
+
 export class GameState {
   constructor() {
     this.localPlayerId = null;
     this.map = null;
 
-    // Active entities on the board
     this.players = new Map();
     this.bombs = [];
     this.explosions = [];
     this.powerUps = [];
     this.winner = null;
+
+    this.bombVersion = 0;
+    this.explosionVersion = 0;
+    this.powerUpVersion = 0;
   }
 
-  // Save the map sent by the server: { width, height, tiles }
   setMap(map) {
     if (Array.isArray(map)) {
-      this.map = {
+      this.map = buildMapGrid({
         width: map.reduce((w, t) => Math.max(w, t.x + 1), 0),
         height: map.reduce((h, t) => Math.max(h, t.y + 1), 0),
         tiles: map,
-      };
+      });
+    } else if (map) {
+      this.map = buildMapGrid(map);
     } else {
-      this.map = map;
+      this.map = null;
     }
   }
 
-  // Reset all state when leaving or restarting a match
   reset() {
     this.localPlayerId = null;
     this.map = null;
@@ -34,5 +38,8 @@ export class GameState {
     this.explosions = [];
     this.powerUps = [];
     this.winner = null;
+    this.bombVersion = 0;
+    this.explosionVersion = 0;
+    this.powerUpVersion = 0;
   }
 }

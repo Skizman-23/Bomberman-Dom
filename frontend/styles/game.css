@@ -133,6 +133,19 @@
     pointer-events: none;
 }
 
+#game-board .layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+#game-board .layer-static,
+#game-board .layer-blocks { z-index: 1; }
+#game-board .layer-powerups { z-index: 2; }
+#game-board .layer-bombs { z-index: 3; }
+#game-board .layer-explosions { z-index: 4; }
+#game-board .layer-players { z-index: 10; }
+
 /* Outer entity wrappers stay strictly positioned via renderer translate3d()
    and NEVER run CSS transform animations. */
 #game-board .tile,
@@ -147,22 +160,10 @@
     pointer-events: none;
 }
 
-#game-board .tile {
-    z-index: 1;
-}
-
 #game-board .tile .sprite {
     width: 100%;
     height: 100%;
     display: block;
-}
-
-#game-board .tile.wall {
-    filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.45));
-}
-
-#game-board .tile.block {
-    filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.5));
 }
 
 /* ===== Power-Ups (Floating Hexagonal SVG Badges) ===== */
@@ -379,8 +380,13 @@
     overflow: visible;
 }
 
-#game-board .player.local .sprite-player {
-    filter: drop-shadow(0 0 6px var(--player-visor, #00f0ff));
+#game-board .player.local::before {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(0, 240, 255, 0.55);
+    pointer-events: none;
 }
 
 /* Idle breathing animation */
@@ -1199,6 +1205,12 @@ body.in-game .app-footer {
 
 .game-over-winner strong {
     color: var(--accent-cyan);
+}
+
+.game-over-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
 }
 
 .game-over-box .btn {
