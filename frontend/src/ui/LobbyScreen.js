@@ -22,6 +22,7 @@ export default class LobbyScreen {
       isHost: false,
       selfId: null,
       gameState: null,
+      online: true,
     });
 
     this.handlers = {
@@ -70,6 +71,10 @@ export default class LobbyScreen {
 
   clearError() {
     this.setError('');
+  }
+
+  setOnline(online) {
+    this.set({ online: Boolean(online) });
   }
 
   show(player) {

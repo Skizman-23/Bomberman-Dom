@@ -76,13 +76,14 @@ export default class Rooms {
     this.screen.setView('menu');
   }
 
-  //the nickname screen takes over again when the connection drops
+  //keep the lobby visible on a dropped connection; main.js flags it as offline
   onClose() {
     this.room = null;
     this.isHost = false;
 
     this.emitGameState(null);
-    this.screen.hide();
+    this.screen.clearError();
+    this.screen.setView('menu');
   }
 
   //broadcast the room's game state so listeners know if the game has started

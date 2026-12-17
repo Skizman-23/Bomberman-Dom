@@ -187,6 +187,7 @@ export default class NicknameScreen {
 //a small colour cue for the connection pill
 function statusTone(status = '') {
   if (/disconnect|failed|error|could not/i.test(status)) return 'tone-error';
+  if (/offline/i.test(status)) return 'tone-offline';
   if (/connecting|joining/i.test(status)) return 'tone-wait';
   return '';
 }

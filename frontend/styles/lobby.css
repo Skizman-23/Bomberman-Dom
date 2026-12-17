@@ -239,6 +239,25 @@
     box-shadow: 0 0 0 3px rgba(255, 92, 80, 0.15), 0 0 10px rgba(255, 92, 80, 0.7);
 }
 
+.lobby-status.tone-offline .status-dot {
+    background: var(--muted);
+    box-shadow: 0 0 0 3px rgba(147, 167, 196, 0.14);
+}
+
+/* Quiet "no multiplayer server" badge; bots stay playable. */
+.lobby-badge {
+    width: fit-content;
+    max-width: 100%;
+    margin: 8px auto 0;
+    padding: 4px 10px;
+    color: var(--text-soft);
+    font-size: 0.72rem;
+    font-weight: 600;
+    background: rgba(147, 167, 196, 0.07);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+}
+
 @keyframes dot-pulse {
     0%,
     100% {

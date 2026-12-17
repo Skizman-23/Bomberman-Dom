@@ -1,22 +1,23 @@
 import { CONNECTION_EVENTS } from '../shared/events.js';
-
-function getServerUrl() {
-  const custom = new URLSearchParams(location.search).get('ws');
-  if (custom) return custom;
-
-  const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${protocol}//${location.host}`;
-}
+import { getWebSocketUrl } from '../shared/config.js';
 
 export default class WebSocketClient {
-  constructor(url = getServerUrl()) {
-    this.url = url;
+  constructor(url = getWebSocketUrl()) {
+    this.url = url; // empty string => offline-only build, no socket is opened
     this.socket = null;
     this.handlers = new Map(); //message type -> list of functions
   }
 
-  //connect clinet to the server
+  //true when a backend URL is configured (a ?ws= override counts as configured)
+  get configured() {
+    return Boolean(this.url);
+  }
+
+  //connect client to the server; returns false when offline-only
   connect() {
+    if (!this.configured) return false;
+    if (this.socket?.readyState === WebSocket.OPEN) return true;
+
     this.socket = new WebSocket(this.url);
 
     //setup the socket event handlers
@@ -31,10 +32,14 @@ export default class WebSocketClient {
         this.emit(message.type, message);
       }
     };
-
+    //a failed handshake must not throw or leave the UI stuck "Connecting..."
+    this.socket.onerror = () => {
+      this.emit(CONNECTION_EVENTS.ERROR);
+    };
     this.socket.onclose = () => {
       this.emit(CONNECTION_EVENTS.CLOSE);
     };
+    return true;
   }
 
   //returns true if the message was sent, false if we are not connected

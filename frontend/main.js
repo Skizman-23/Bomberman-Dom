@@ -11,6 +11,7 @@ import ChatBox from './src/ui/components/ChatBox.js';
 import GameOverScreen from './src/ui/GameOverScreen.js';
 import { GameEngine } from './src/engine/Game.js';
 import { createOfflineSetup } from './src/gameplay/OfflineMatch.js';
+import { OFFLINE_STATUS } from './src/shared/config.js';
 import { mountFooter } from './src/ui/components/Footer.js';
 
 const root = document.getElementById('app');
@@ -32,6 +33,10 @@ const nickname = new NicknameScreen({
   onSubmit: (value) => nicknameFlow.submit(value),
   onPlayBots: (name) => startOfflineMatch(name),
 });
+
+//No backend configured (e.g. plain static hosting): skip the socket entirely
+//and go straight to a friendly offline hint. Bot matches never need a socket.
+if (!client.configured) nickname.setStatus(OFFLINE_STATUS);
 
 const gameScreen = new GameScreen(root);
 const hud = new HUD(gameScreen.hud);
@@ -140,9 +145,17 @@ client.on(SERVER_EVENTS.START, (msg) => startMatch(msg));
 client.on(SERVER_EVENTS.LEFT_ROOM, () => {
   if (engine.mode === 'online') returnToLobby();
 });
-client.on(CONNECTION_EVENTS.CLOSE, () => {
-  if (engine.mode === 'online') teardownMatch();
-});
+//connection trouble is non-fatal: bots stay playable, and an in-progress online
+//match falls back to the lobby with a calm hint instead of a dead "Disconnected" screen.
+function handleConnectionLost() {
+  lobby.setOnline(false);
+  if (engine.mode === 'online') returnToLobby();
+  //never interrupt an offline bot match
+}
+
+client.on(CONNECTION_EVENTS.ERROR, () => handleConnectionLost());
+client.on(CONNECTION_EVENTS.CLOSE, () => handleConnectionLost());
+client.on(CONNECTION_EVENTS.OPEN, () => lobby.setOnline(true));
 
 function startMatch(msg) {
   detachMatchHandlers();
@@ -242,4 +255,6 @@ function leaveGame() {
   returnToLobby();
 }
 
+//Only open a socket when a backend URL is actually configured. Static/Vercel
+//builds stay clean and fully playable in offline mode.
 client.connect();

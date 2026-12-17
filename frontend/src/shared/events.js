@@ -37,5 +37,7 @@ export const SERVER_EVENTS = {
 export const CONNECTION_EVENTS = {
   OPEN: 'open',
   CLOSE: 'close',
+  // Socket-level failure (server down / unreachable), before or without CLOSE.
+  ERROR: 'connection_error',
 };
 

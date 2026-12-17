@@ -1,4 +1,5 @@
 import { h } from '../../framework/src/index.js';
+import { OFFLINE_STATUS } from '../shared/config.js';
 import { renderMascots, renderTitle } from './components/Branding.js';
 
 //pure UI: state + handlers in, vnode out. no State, no side effects, no DOM access.
@@ -11,6 +12,7 @@ export function renderLobby(state, handlers = {}) {
         renderMascots(),
         renderTitle(),
         renderSubtitle(state),
+        renderConnectionBadge(state),
         renderError(state),
         ...renderBody(state, handlers),
         renderGlobalChatButton(handlers),
@@ -38,6 +40,20 @@ function renderSubtitle(state) {
   ]);
 }
 
+//always rendered (hidden when online) to keep the vnode tree stable for patch()
+function renderConnectionBadge(state) {
+  const offline = state.online === false;
+  return h(
+    'div',
+    {
+      class: offline ? 'lobby-badge' : 'lobby-badge hidden',
+      role: 'status',
+      'aria-live': 'polite',
+    },
+    [OFFLINE_STATUS],
+  );
+}
+
 function renderError(state) {
   return h(
     'div',
@@ -53,7 +69,7 @@ function renderBody(state, handlers) {
     case 'room':
       return [renderRoom(state, handlers)];
     default:
-      return [renderMenu(handlers)];
+      return [renderMenu(state, handlers)];
   }
 }
 
@@ -73,7 +89,9 @@ function renderGlobalChatButton(handlers) {
   );
 }
 
-function renderMenu(handlers) {
+function renderMenu(state, handlers) {
+  const online = state.online !== false;
+
   return h('div', { class: 'lobby-menu' }, [
     h(
       'button',
@@ -81,6 +99,7 @@ function renderMenu(handlers) {
         id: 'host-btn',
         class: 'btn btn-primary btn-block mode-card',
         type: 'button',
+        disabled: !online,
         onClick: () => handlers.onHost?.(),
       },
       [
@@ -98,6 +117,7 @@ function renderMenu(handlers) {
         id: 'join-game-btn',
         class: 'btn btn-secondary btn-block mode-card',
         type: 'button',
+        disabled: !online,
         onClick: () => handlers.onShowJoin?.(),
       },
       [

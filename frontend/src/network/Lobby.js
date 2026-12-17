@@ -3,6 +3,7 @@ import {
   SERVER_EVENTS,
   CONNECTION_EVENTS,
 } from '../shared/events.js';
+import { OFFLINE_STATUS } from '../shared/config.js';
 
 const MIN_NICKNAME_LENGTH = 3;
 const MAX_NICKNAME_LENGTH = 20;
@@ -31,15 +32,16 @@ export default class Lobby {
     this.screen.focus();
   }
 
-  //the server removes the player when the connection closes, so there is nothing to resume
+  //the server removes the player when the connection closes, so there is nothing
+  //to resume. Never force a blocking overlay on the user: keep the current screen
+  //and show a calm offline hint (main.js handles leaving an online match).
   onClose() {
     this.joining = false;
     this.player = null;
 
-    this.screen.show();
-    this.screen.setEnabled(false);//remove the input so the player cannot try to join again
+    this.screen.setEnabled(false); //only multiplayer entry is disabled
     this.screen.clearError();
-    this.screen.setStatus('Disconnected - refresh the page to play again');
+    this.screen.setStatus(OFFLINE_STATUS);
   }
 
   //the server accepted our join, we are now a player in the lobby
