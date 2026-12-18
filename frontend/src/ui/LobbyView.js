@@ -1,21 +1,33 @@
 import { h } from '../../framework/src/index.js';
-import { OFFLINE_STATUS } from '../shared/config.js';
 import { renderMascots, renderTitle } from './components/Branding.js';
+import { renderCrownIcon, renderTeamShieldIcon } from './components/Icons.js';
+import {
+  GAME_MODES,
+  MODE_LABELS,
+  MODE_SHORT_LABELS,
+  AI_DIFFICULTIES,
+  AI_DIFFICULTY_LABELS,
+  AI_DIFFICULTY_DESCS,
+  TEAM_META,
+} from '../shared/constants.js';
+import { MAP_OPTIONS, getMapMeta } from '../shared/maps.js';
 
-//pure UI: state + handlers in, vnode out. no State, no side effects, no DOM access.
 export function renderLobby(state, handlers = {}) {
   return h(
     'section',
     { id: 'lobby-screen', class: state.visible ? 'lobby' : 'lobby hidden' },
     [
       h('div', { class: 'lobby-box' }, [
-        renderMascots(),
-        renderTitle(),
-        renderSubtitle(state),
-        renderConnectionBadge(state),
-        renderError(state),
-        ...renderBody(state, handlers),
-        renderGlobalChatButton(handlers),
+        h('div', { class: 'lobby-brand' }, [
+          renderMascots(),
+          renderTitle(),
+          renderSubtitle(state),
+          renderError(state),
+        ]),
+        h('div', { class: 'lobby-content' }, [
+          ...renderBody(state, handlers),
+          renderGlobalChatButton(handlers),
+        ]),
       ]),
     ],
   );
@@ -24,34 +36,22 @@ export function renderLobby(state, handlers = {}) {
 function renderSubtitle(state) {
   const { view, nickname, rooms } = state;
 
-  let text = 'Choose how you want to play';
-
   if (view === 'join') {
-    text = rooms.length ? 'Choose a room and jump in' : 'No rooms are open yet';
-  } else if (view === 'room') {
-    text = 'Your room is ready';
-  } else if (nickname) {
-    text = `Playing as ${nickname}`;
+    const count = rooms.length;
+    return h('div', { class: 'lobby-status' }, [
+      count === 1 ? '1 room available' : `${count} rooms available`,
+    ]);
   }
 
-  return h('div', { class: 'lobby-status', 'aria-live': 'polite' }, [
-    h('span', { class: 'status-dot', 'aria-hidden': 'true' }),
-    h('span', {}, [text]),
-  ]);
-}
+  if (view === 'room') {
+    return h('div', { class: 'lobby-status' }, [
+      MODE_LABELS[state.room?.mode] || 'Free-For-All',
+    ]);
+  }
 
-//always rendered (hidden when online) to keep the vnode tree stable for patch()
-function renderConnectionBadge(state) {
-  const offline = state.online === false;
-  return h(
-    'div',
-    {
-      class: offline ? 'lobby-badge' : 'lobby-badge hidden',
-      role: 'status',
-      'aria-live': 'polite',
-    },
-    [OFFLINE_STATUS],
-  );
+  return h('div', { class: 'lobby-status' }, [
+    nickname ? `Playing as ${nickname}` : 'Choose a mode to play',
+  ]);
 }
 
 function renderError(state) {
@@ -74,141 +74,156 @@ function renderBody(state, handlers) {
 }
 
 function renderGlobalChatButton(handlers) {
-  return h(
-    'button',
-    {
-      id: 'global-chat-btn',
-      class: 'btn btn-ghost btn-block',
-      type: 'button',
-      onClick: () => handlers.onGlobalChat?.(),
-    },
-    [
-      h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, ['💬']),
-      h('span', {}, ['Global chat']),
-    ],
-  );
+  return h('div', { class: 'lobby-utility-row' }, [
+    h(
+      'button',
+      {
+        id: 'global-chat-btn',
+        class: 'btn btn-secondary',
+        type: 'button',
+        onClick: () => handlers.onGlobalChat?.(),
+      },
+      ['Global Chat'],
+    ),
+    h(
+      'button',
+      {
+        id: 'lobby-help-btn',
+        class: 'btn btn-secondary',
+        type: 'button',
+        onClick: () => handlers.onHowToPlay?.(),
+      },
+      ['How to Play'],
+    ),
+  ]);
 }
 
 function renderMenu(state, handlers) {
-  const online = state.online !== false;
+  const selectedMode = state.selectedMode || 'ffa';
+  const pigCount = state.pigCount || 1;
+  const aiDifficulty = state.aiDifficulty || 'medium';
 
   return h('div', { class: 'lobby-menu' }, [
+    h('div', { class: 'mode-picker', role: 'group', 'aria-label': 'Game mode' }, [
+      ...GAME_MODES.map((mode) =>
+        h(
+          'button',
+          {
+            key: `mode-${mode}`,
+            type: 'button',
+            class: `mode-btn ${selectedMode === mode ? 'active' : ''}`.trim(),
+            'aria-pressed': selectedMode === mode ? 'true' : 'false',
+            onClick: () => handlers.onSelectMode?.(mode),
+          },
+          [MODE_SHORT_LABELS[mode]],
+        ),
+      ),
+    ]),
+    h('p', { class: 'mode-desc' }, [
+      selectedMode === 'coop'
+        ? AI_DIFFICULTY_DESCS[aiDifficulty] || '1-3 players team up against AI Pigs. Start solo anytime.'
+        : selectedMode === 'team'
+          ? 'Balanced 2v2 teams: Red Birds vs Blue Birds.'
+          : 'Last bird standing wins the flock.',
+    ]),
+    selectedMode === 'coop'
+      ? h('div', { class: 'pig-picker', role: 'group', 'aria-label': 'AI Pig count' }, [
+          h('span', { class: 'pig-label' }, ['AI Pigs:']),
+          ...[1, 2, 3].map((n) =>
+            h(
+              'button',
+              {
+                key: `pigs-${n}`,
+                type: 'button',
+                class: `pig-count-btn ${pigCount === n ? 'active' : ''}`.trim(),
+                onClick: () => handlers.onSelectPigCount?.(n),
+              },
+              [String(n)],
+            ),
+          ),
+        ])
+      : null,
+    selectedMode === 'coop'
+      ? h('div', { class: 'difficulty-picker', role: 'group', 'aria-label': 'AI Difficulty' }, [
+          ...AI_DIFFICULTIES.map((diff) =>
+            h(
+              'button',
+              {
+                key: `diff-${diff}`,
+                type: 'button',
+                'data-testid': `diff-${diff}`,
+                class: `difficulty-btn diff-${diff} ${aiDifficulty === diff ? 'active' : ''}`.trim(),
+                'aria-pressed': aiDifficulty === diff ? 'true' : 'false',
+                onClick: () => handlers.onSelectDifficulty?.(diff),
+              },
+              [AI_DIFFICULTY_LABELS[diff]],
+            ),
+          ),
+        ])
+      : null,
     h(
       'button',
       {
         id: 'host-btn',
-        class: 'btn btn-primary btn-block mode-card',
+        class: 'btn btn-primary btn-block',
         type: 'button',
-        disabled: !online,
         onClick: () => handlers.onHost?.(),
       },
-      [
-        h('span', { class: 'mode-icon', 'aria-hidden': 'true' }, ['🎮']),
-        h('span', { class: 'mode-copy' }, [
-          h('span', { class: 'mode-title' }, ['Host Game']),
-          h('span', { class: 'mode-sub' }, ['Create a room for up to 4 bombers']),
-        ]),
-        h('span', { class: 'mode-arrow', 'aria-hidden': 'true' }, ['›']),
-      ],
+      [selectedMode === 'coop' ? 'Host Co-Op Game' : selectedMode === 'team' ? 'Host 2v2 Game' : 'Host Game'],
     ),
     h(
       'button',
       {
         id: 'join-game-btn',
-        class: 'btn btn-secondary btn-block mode-card',
+        class: 'btn btn-secondary btn-block',
         type: 'button',
-        disabled: !online,
         onClick: () => handlers.onShowJoin?.(),
       },
-      [
-        h('span', { class: 'mode-icon', 'aria-hidden': 'true' }, ['🚪']),
-        h('span', { class: 'mode-copy' }, [
-          h('span', { class: 'mode-title' }, ['Join Game']),
-          h('span', { class: 'mode-sub' }, ['Browse open rooms']),
-        ]),
-        h('span', { class: 'mode-arrow', 'aria-hidden': 'true' }, ['›']),
-      ],
-    ),
-    h(
-      'button',
-      {
-        id: 'play-bots-btn',
-        class: 'btn btn-secondary btn-block mode-card mode-bots',
-        type: 'button',
-        onClick: () => handlers.onPlayBots?.(),
-      },
-      [
-        h('span', { class: 'mode-icon', 'aria-hidden': 'true' }, ['🤖']),
-        h('span', { class: 'mode-copy' }, [
-          h('span', { class: 'mode-title' }, ['Play vs Bots']),
-          h('span', { class: 'mode-sub' }, ['Instant solo match against 3 AI opponents']),
-        ]),
-        h('span', { class: 'mode-arrow', 'aria-hidden': 'true' }, ['›']),
-      ],
+      ['Join Game'],
     ),
   ]);
 }
 
 function renderJoin(state, handlers) {
   const hasRooms = state.rooms.length > 0;
-
   const items = hasRooms
     ? state.rooms.map((room) => renderRoomRow(room, handlers))
-    : [renderEmptyRooms(handlers)];
+    : [h('li', { class: 'rooms-empty', key: 'empty' }, ['No rooms yet — host one!'])];
 
   return h('div', { class: 'lobby-join' }, [
-    h('div', { class: 'section-head' }, [
-      h('h2', { class: 'section-title' }, ['Open rooms']),
-      h('span', { class: 'section-badge' }, [
-        `${state.rooms.length} ${state.rooms.length === 1 ? 'room' : 'rooms'}`,
-      ]),
-    ]),
     h('ul', { id: 'rooms-list', class: 'rooms-list' }, items),
     h(
       'button',
       {
         id: 'back-btn',
-        class: 'btn btn-block',
+        class: 'btn btn-secondary btn-block',
         type: 'button',
         onClick: () => handlers.onShowMenu?.(),
       },
-      [h('span', { 'aria-hidden': 'true' }, ['←']), h('span', {}, ['Back to menu'])],
-    ),
-  ]);
-}
-
-function renderEmptyRooms(handlers) {
-  return h('li', { class: 'rooms-empty', key: 'empty' }, [
-    h('span', { class: 'rooms-empty-icon', 'aria-hidden': 'true' }, ['💣']),
-    h('span', { class: 'rooms-empty-title' }, ['No rooms yet']),
-    h('span', { class: 'rooms-empty-text' }, [
-      'Be the first one in - open a room and your friends can join from here.',
-    ]),
-    h(
-      'button',
-      {
-        class: 'btn btn-primary btn-small',
-        type: 'button',
-        onClick: () => handlers.onHost?.(),
-      },
-      ['Host a game'],
+      ['Back'],
     ),
   ]);
 }
 
 function renderRoomRow(room, handlers) {
   const joinable = isJoinable(room);
+  const modeLabel = MODE_SHORT_LABELS[room.mode] || 'FFA';
+  const mapMeta = getMapMeta(room.mapId);
+  const mapName = room.mapName || mapMeta.name;
+  const mapTheme = room.mapTheme || mapMeta.theme;
 
   return h('li', { class: 'room-card', key: String(room.id) }, [
-    h('span', { class: 'room-avatar', 'aria-hidden': 'true' }, ['💣']),
+    renderMapThumb({ ...mapMeta, theme: mapTheme }, 'map-thumb room-card-thumb'),
     h('div', { class: 'room-info' }, [
       h('span', { class: 'room-name' }, [room.name]),
-      h('span', { class: 'room-host' }, [`Host: ${room.hostNickname || '-'}`]),
+      h('span', { class: 'room-host' }, [
+        room.mode === 'coop'
+          ? `${modeLabel} · ${AI_DIFFICULTY_LABELS[room.aiDifficulty] || 'Medium'} · Host: ${room.hostNickname || '-'}`
+          : `${modeLabel} · Host: ${room.hostNickname || '-'}`,
+      ]),
+      h('span', { class: 'room-map' }, [mapName]),
     ]),
-    h('span', {
-      class: 'room-count',
-      'aria-label': `${room.players} of ${room.maxPlayers} players`,
-    }, [`${room.players}/${room.maxPlayers}`]),
+    h('span', { class: 'room-count tabular-nums' }, [`${room.players}/${room.maxPlayers}`]),
     h(
       'button',
       {
@@ -223,98 +238,230 @@ function renderRoomRow(room, handlers) {
 }
 
 function renderRoom(state, handlers) {
-  const { room, players, isHost, gameState, selfId } = state;
+  const { room, players, isHost, gameState } = state;
+  const mode = room.mode || 'ffa';
+  const pigCount = room.pigCount || 1;
+  const aiDifficulty = room.aiDifficulty || 'medium';
+  const maxPigs = Math.max(1, 4 - players.length);
+  const canStart = Boolean(gameState?.canStart ?? room.canStart);
+  const selectedMapId = room.mapId || 'classic';
+  const selectedMap = getMapMeta(selectedMapId);
 
-  const playerItems = players.map((player) => renderSeat(player, room, selfId));
-  const emptySeats = Math.max(0, room.maxPlayers - players.length);
-  for (let i = 0; i < emptySeats; i++) {
-    playerItems.push(
-      h('li', { class: 'room-player empty', key: `empty-${i}` }, [
-        h('span', { class: 'player-avatar', 'aria-hidden': 'true' }, ['+']),
-        h('span', { class: 'player-name' }, ['Open slot']),
+  const playerItems = players.map((player) => {
+    const team = player.team ? TEAM_META[player.team] : null;
+    return h('li', { class: `room-player ${player.team ? `team-${player.team}` : ''}`.trim(), key: String(player.id) }, [
+      h('span', { class: 'room-player-name' }, [
+        player.id === room.hostId ? renderCrownIcon(15) : null,
+        player.nickname,
       ]),
-    );
+      team
+        ? h('span', { class: 'room-team-tag' }, [
+            renderTeamShieldIcon(player.team, 13),
+            team.label,
+          ])
+        : null,
+    ]);
+  });
+
+  if (mode === 'coop') {
+    const displayPigs = Math.min(pigCount, maxPigs);
+    for (let i = 0; i < displayPigs; i++) {
+      playerItems.push(
+        h('li', { class: 'room-player team-pigs ai-slot', key: `pig-slot-${i}` }, [
+          h('span', { class: 'room-player-name' }, [`Pig ${i + 1} (AI)`]),
+          h('span', { class: 'room-team-tag' }, [
+            renderTeamShieldIcon('pigs', 13),
+            'Pigs',
+          ]),
+        ]),
+      );
+    }
   }
 
   return h('div', { class: 'lobby-room' }, [
-    h('div', { class: 'room-heading' }, [
-      h('span', { class: 'room-kicker' }, ['Room']),
-      h('h2', { class: 'room-title' }, [room.name]),
-      h('div', { class: 'room-hint' }, [
-        isHost ? 'You are the host' : `Host: ${room.hostNickname || '-'}`,
-      ]),
-      h(
-        'div',
-        { class: 'room-state', 'aria-live': 'polite' },
-        [roomStateText(room, gameState)],
-      ),
+    h('h2', { class: 'room-title' }, [room.name]),
+    h('div', { class: 'room-hint' }, [
+      isHost ? 'You are the host' : `Host: ${room.hostNickname || '-'}`,
     ]),
-    h('div', { class: 'room-capacity' }, [
-      h('span', {}, ['Bombers seated']),
-      h('span', { class: 'room-count' }, [`${players.length}/${room.maxPlayers}`]),
+    isHost
+      ? h('div', { class: 'mode-picker compact', role: 'group', 'aria-label': 'Room mode' }, [
+          ...GAME_MODES.map((m) =>
+            h(
+              'button',
+              {
+                key: `rmode-${m}`,
+                type: 'button',
+                class: `mode-btn ${mode === m ? 'active' : ''}`.trim(),
+                onClick: () => handlers.onSetRoomMode?.(m),
+              },
+              [MODE_SHORT_LABELS[m]],
+            ),
+          ),
+        ])
+      : null,
+    isHost && mode === 'coop'
+      ? h('div', { class: 'pig-picker', role: 'group', 'aria-label': 'AI Pig count' }, [
+          h('span', { class: 'pig-label' }, ['AI Pigs:']),
+          ...[1, 2, 3].map((n) =>
+            h(
+              'button',
+              {
+                key: `rpigs-${n}`,
+                type: 'button',
+                disabled: n > maxPigs,
+                class: `pig-count-btn ${pigCount === n ? 'active' : ''}`.trim(),
+                onClick: () => handlers.onSetRoomPigs?.(n),
+              },
+              [String(n)],
+            ),
+          ),
+        ])
+      : null,
+    isHost && mode === 'coop'
+      ? h('div', { class: 'difficulty-picker compact', role: 'group', 'aria-label': 'AI Difficulty' }, [
+          ...AI_DIFFICULTIES.map((diff) =>
+            h(
+              'button',
+              {
+                key: `rdiff-${diff}`,
+                type: 'button',
+                'data-testid': `room-diff-${diff}`,
+                class: `difficulty-btn diff-${diff} ${aiDifficulty === diff ? 'active' : ''}`.trim(),
+                'aria-pressed': aiDifficulty === diff ? 'true' : 'false',
+                onClick: () => handlers.onSetRoomDifficulty?.(diff),
+              },
+              [AI_DIFFICULTY_LABELS[diff]],
+            ),
+          ),
+        ])
+      : mode === 'coop'
+        ? h('div', { class: 'room-difficulty-label' }, [
+            `AI Difficulty: ${AI_DIFFICULTY_LABELS[aiDifficulty] || 'Medium'}`,
+          ])
+        : null,
+    renderMapSelector(selectedMap, selectedMapId, isHost, handlers),
+    h('div', { class: 'room-state' }, [roomStateText(room, gameState)]),
+    h('div', { class: 'room-count tabular-nums' }, [
+      `Humans ${players.length}/${room.maxPlayers}`,
     ]),
     h('ul', { class: 'room-players' }, playerItems),
-    h('p', { class: 'room-tip' }, [
-      'The battle starts automatically once enough players are in. Share the room name with a friend.',
-    ]),
+    isHost
+      ? h(
+          'button',
+          {
+            id: 'start-game-btn',
+            class: 'btn btn-primary btn-block',
+            type: 'button',
+            disabled: !canStart,
+            onClick: () => handlers.onStartGame?.(),
+          },
+          ['Start Game'],
+        )
+      : null,
     h(
       'button',
       {
         id: 'leave-room-btn',
-        class: 'btn btn-block',
+        class: 'btn btn-secondary btn-block',
         type: 'button',
         onClick: () => handlers.onLeave?.(),
       },
-      ['Leave room'],
+      ['Leave Room'],
     ),
   ]);
 }
 
-function renderSeat(player, room, selfId) {
-  const nickname = player.nickname || 'Player';
-  const isRoomHost = player.id === room.hostId;
-  const isSelf = player.id === selfId;
 
-  const tag = isRoomHost
-    ? h('span', { class: 'player-tag' }, ['Host'])
-    : isSelf
-      ? h('span', { class: 'player-tag' }, ['You'])
-      : null;
+function renderMapThumb(meta, extraClass = '') {
+  const classes = `map-thumb ${meta.theme || 'theme-classic'} ${extraClass}`.trim();
 
-  return h('li', { class: 'room-player', key: String(player.id) }, [
-    h('span', { class: 'player-avatar', 'aria-hidden': 'true' }, [
-      nickname.charAt(0).toUpperCase(),
+  if (meta.random || !Array.isArray(meta.preview)) {
+    return h('div', { class: `${classes} map-thumb-random`, 'aria-hidden': 'true' }, [
+      h('span', { class: 'map-thumb-random-mark' }, ['?']),
+    ]);
+  }
+
+  const cells = [];
+  meta.preview.forEach((row, y) => {
+    [...row].forEach((ch, x) => {
+      const type = ch === '#' ? 'wall' : ch === 'b' ? 'block' : 'floor';
+      cells.push(h('span', { key: `${x}-${y}`, class: `map-pix ${type}` }));
+    });
+  });
+
+  return h('div', { class: classes, 'aria-hidden': 'true' }, cells);
+}
+
+function renderMapDescription(meta) {
+  return h('p', { class: 'map-desc' }, [meta.description]);
+}
+
+function renderMapSelector(selectedMap, selectedMapId, isHost, handlers) {
+  if (!isHost) {
+    return h('div', { class: 'map-selector map-selector-readonly' }, [
+      h('div', { class: 'map-selector-head' }, [
+        h('span', { class: 'map-label' }, ['Map']),
+        h('span', { class: 'map-readonly-tag' }, ['Host picks']),
+      ]),
+      h('div', { class: 'map-readonly-card' }, [
+        renderMapThumb(selectedMap, 'map-thumb-readonly'),
+        h('div', { class: 'map-readonly-info' }, [
+          h('strong', { class: 'map-readonly-name' }, [selectedMap.name]),
+          renderMapDescription(selectedMap),
+        ]),
+      ]),
+    ]);
+  }
+
+  return h('div', { class: 'map-selector' }, [
+    h('div', { class: 'map-selector-head' }, [
+      h('span', { class: 'map-label' }, ['Map']),
+      h('span', { class: 'map-selected-name' }, [selectedMap.name]),
     ]),
-    h('span', { class: 'player-name' }, [nickname]),
-    ...(tag ? [tag] : []),
+    h('div', { class: 'map-grid', role: 'group', 'aria-label': 'Map selection' }, [
+      ...MAP_OPTIONS.map((option) =>
+        h(
+          'button',
+          {
+            key: `map-${option.id}`,
+            type: 'button',
+            'data-map-id': option.id,
+            title: option.description,
+            'aria-pressed': selectedMapId === option.id ? 'true' : 'false',
+            class: `map-card ${selectedMapId === option.id ? 'active' : ''}`.trim(),
+            onClick: () => handlers.onSetRoomMap?.(option.id),
+          },
+          [
+            renderMapThumb(option, 'map-thumb-card'),
+            h('span', { class: 'map-card-name' }, [option.name]),
+          ],
+        ),
+      ),
+    ]),
+    renderMapDescription(selectedMap),
   ]);
 }
 
-//derived, read-only helpers: they depend only on the room data passed in
 function roomStateText(room, gameState) {
   const stateName = gameState?.state || room.state;
 
   if (stateName === 'waitCountdown') {
-    return withSeconds('Waiting for players', gameState?.waitTimeLeft);
+    return withSeconds('Waiting for players...', gameState?.waitTimeLeft);
   }
-
   if (stateName === 'startCountdown') {
     return withSeconds('Game starts in', gameState?.readyTimeLeft);
   }
-
   if (stateName === 'playing') {
     return 'Game in progress';
   }
-
+  if ((room.mode || gameState?.mode) === 'coop') {
+    return 'Ready to start vs AI Pigs';
+  }
   return 'Waiting for players...';
 }
 
-//only show the seconds when the server actually sent a number: an empty
-//gameState must not leave a trailing "s"
 function withSeconds(label, seconds) {
-  return seconds === undefined || seconds === null
-    ? label
-    : `${label} ${seconds}s`;
+  return seconds === undefined || seconds === null ? label : `${label} ${seconds}s`;
 }
 
 function isJoinable(room) {

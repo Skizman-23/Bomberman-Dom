@@ -2,12 +2,24 @@ import { render, patch, State } from '../../framework/src/index.js';
 import { renderLobby } from './LobbyView.js';
 
 export default class LobbyScreen {
-  constructor({ onHost, onJoin, onLeave, onGlobalChat, onPlayBots } = {}) {
+  constructor({
+    onHost,
+    onJoin,
+    onLeave,
+    onGlobalChat,
+    onHowToPlay,
+    onSetRoomConfig,
+    onSetRoomMap,
+    onStartGame,
+  } = {}) {
     this.onHost = onHost;
     this.onJoin = onJoin;
     this.onLeave = onLeave;
     this.onGlobalChat = onGlobalChat;
-    this.onPlayBots = onPlayBots;
+    this.onHowToPlay = onHowToPlay;
+    this.onSetRoomConfig = onSetRoomConfig;
+    this.onSetRoomMap = onSetRoomMap;
+    this.onStartGame = onStartGame;
 
     this.root = document.getElementById('app');
 
@@ -20,19 +32,35 @@ export default class LobbyScreen {
       room: null,
       players: [],
       isHost: false,
-      selfId: null,
       gameState: null,
-      online: true,
+      selectedMode: 'coop',
+      pigCount: 2,
+      aiDifficulty: 'medium',
     });
 
     this.handlers = {
-      onHost: () => this.onHost?.(),
+      onHost: () => {
+        const s = this.state.get();
+        this.onHost?.({
+          mode: s.selectedMode,
+          pigCount: s.pigCount,
+          aiDifficulty: s.aiDifficulty,
+        });
+      },
       onJoin: (roomId) => this.onJoin?.(roomId),
       onLeave: () => this.onLeave?.(),
       onShowJoin: () => this.setView('join'),
       onShowMenu: () => this.setView('menu'),
       onGlobalChat: () => this.onGlobalChat?.(),
-      onPlayBots: () => this.onPlayBots?.(),
+      onHowToPlay: () => this.onHowToPlay?.(),
+      onSelectMode: (mode) => this.set({ selectedMode: mode }),
+      onSelectPigCount: (count) => this.set({ pigCount: count }),
+      onSelectDifficulty: (aiDifficulty) => this.set({ aiDifficulty }),
+      onSetRoomMode: (mode) => this.onSetRoomConfig?.({ mode }),
+      onSetRoomPigs: (pigCount) => this.onSetRoomConfig?.({ pigCount }),
+      onSetRoomDifficulty: (aiDifficulty) => this.onSetRoomConfig?.({ aiDifficulty }),
+      onSetRoomMap: (mapId) => this.onSetRoomMap?.(mapId),
+      onStartGame: () => this.onStartGame?.(),
     };
 
     this.oldVNode = null;
@@ -44,12 +72,10 @@ export default class LobbyScreen {
 
   update() {
     const next = renderLobby(this.state.get(), this.handlers);
-
     this.domNode =
       this.oldVNode === null
         ? render(next, this.root)
         : patch(this.oldVNode, next, this.domNode);
-
     this.oldVNode = next;
   }
 
@@ -73,10 +99,6 @@ export default class LobbyScreen {
     this.setError('');
   }
 
-  setOnline(online) {
-    this.set({ online: Boolean(online) });
-  }
-
   show(player) {
     this.set({
       visible: true,
@@ -87,7 +109,6 @@ export default class LobbyScreen {
       isHost: false,
       gameState: null,
       nickname: player?.nickname || this.state.get().nickname,
-      selfId: player?.id || this.state.get().selfId,
     });
   }
 
