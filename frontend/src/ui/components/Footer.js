@@ -1,6 +1,5 @@
 import { h, render } from '../../../framework/src/index.js';
 
-// Vnode representation of the animated BOMBERMAN footer.
 export function renderFooter() {
   return h('footer', { class: 'app-footer', role: 'contentinfo' }, [
     h('div', { class: 'footer-brand' }, [
@@ -13,8 +12,6 @@ export function renderFooter() {
   ]);
 }
 
-// Mounts the footer once into the designated container (defaults to document.body).
 export function mountFooter(container = document.body) {
   return render(renderFooter(), container);
 }
-
