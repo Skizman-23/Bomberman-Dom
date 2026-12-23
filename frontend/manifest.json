@@ -1,0 +1,19 @@
+{
+  "name": "Bomberman Birds",
+  "short_name": "Bomberman",
+  "description": "Angry Birds themed multiplayer Bomberman with Co-Op vs AI Pigs, 2v2 Teams, power-ups, and ghost revives.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#4fc3f7",
+  "theme_color": "#4fc3f7",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

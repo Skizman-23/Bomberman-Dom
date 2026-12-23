@@ -2,22 +2,52 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#070b14">
-    <meta name="description" content="Bomberman DOM - a realtime multiplayer bomb arena built with plain DOM. Host a room and blast your friends.">
-    <title>Bomberman DOM · Multiplayer Bomb Arena</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#4fc3f7">
+    <title>Bomberman Birds</title>
+    <meta name="description" content="Angry Birds themed multiplayer Bomberman with Co-Op vs AI Pigs, 2v2 Teams, power-ups, and ghost revives.">
+    <link rel="manifest" href="./manifest.json">
     <link rel="icon" href="./favicon.svg">
-    <link rel="preload" href="./fonts/bungee-latin.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="./fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Titan+One&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="./styles/reset.css">
     <link rel="stylesheet" href="./styles/lobby.css">
     <link rel="stylesheet" href="./styles/game.css">
     <link rel="stylesheet" href="./styles/footer.css">
 </head>
 <body>
+    <div class="sky-backdrop" aria-hidden="true">
+        <div class="cloud cloud-1"></div>
+        <div class="cloud cloud-2"></div>
+        <div class="cloud cloud-3"></div>
+        <div class="hills-back"></div>
+        <div class="hills-front"></div>
+    </div>
     <div id="app"></div>
     <div id="global-chat" class="chat"></div>
+    <div id="how-to-play" class="guide-root"></div>
+    <div id="rotate-overlay" class="rotate-overlay" role="dialog" aria-live="polite" aria-label="Rotate your phone to play in landscape">
+        <div class="rotate-card">
+            <div class="rotate-demo" aria-hidden="true">
+                <div class="rotate-demo-stage">
+                    <div class="rotate-demo-frame"></div>
+                    <div class="rotate-demo-phone">
+                        <div class="rotate-demo-screen"></div>
+                    </div>
+                </div>
+                <div class="rotate-demo-caption">Landscape Mode</div>
+            </div>
+            <h2 class="rotate-title">Rotate Your Phone</h2>
+            <p class="rotate-text">Turn your phone sideways to play in landscape mode.</p>
+            <button id="rotate-leave-btn" class="btn btn-secondary btn-small rotate-leave-btn" type="button">Leave Game</button>
+        </div>
+    </div>
 
+    <link rel="stylesheet" href="./styles/mobile.css">
     <script type="module" src="./main.js"></script>
 </body>
 </html>
