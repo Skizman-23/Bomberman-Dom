@@ -1,137 +1,52 @@
-/* ==========================================================================
-   Bomberman DOM - base layer
-   Design tokens, fonts, page background and element resets.
-   ========================================================================== */
-
-@font-face {
-    font-family: 'Bungee';
-    font-style: normal;
-    font-weight: 400;
-    font-display: swap;
-    src: url('../fonts/bungee-latin.woff2') format('woff2');
-}
-
-@font-face {
-    font-family: 'Outfit';
-    font-style: normal;
-    font-weight: 300 800;
-    font-display: swap;
-    src: url('../fonts/outfit-latin.woff2') format('woff2');
-}
-
-:root {
-    /* Surfaces */
-    --ink: #070b14;
-    --surface-1: #0b1220;
-    --surface-2: #101a2c;
-    --surface-3: #16233a;
-    --line: rgba(148, 180, 235, 0.16);
-    --line-strong: rgba(164, 198, 255, 0.3);
-
-    /* Text */
-    --text: #eef4ff;
-    --text-soft: #c2d2ea;
-    --muted: #93a7c4;
-
-    /* Accents */
-    --green: #4bf08c;
-    --green-bright: #77ffae;
-    --green-deep: #042415;
-    --red: #ff5c50;
-    --red-soft: #ff8a80;
-    --gold: #ffd166;
-    --cyan: #6ae4ff;
-    --violet: #9d8cff;
-    --orange: #ff9f43;
-
-    /* Type */
-    --font-display: 'Bungee', 'Trebuchet MS', system-ui, sans-serif;
-    --font-body: 'Outfit', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-
-    /* Shape */
-    --radius-sm: 10px;
-    --radius-md: 16px;
-    --radius-lg: 24px;
-    --radius-pill: 999px;
-
-    /* Shadow */
-    --shadow-panel: 0 30px 80px rgba(0, 0, 0, 0.55),
-        0 0 0 1px rgba(0, 0, 0, 0.35),
-        inset 0 1px 0 rgba(255, 255, 255, 0.06);
-    --glow-green: 0 0 30px rgba(75, 240, 140, 0.28);
-}
-
 *,
 *::before,
 *::after {
     box-sizing: border-box;
 }
 
-html {
-    min-height: 100%;
-    color-scheme: dark;
+:root {
+    --font-display: 'Titan One', 'Fredoka', system-ui, sans-serif;
+    --font-body: 'Fredoka', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+    --ink: #2a180d;
+    --ink-soft: #5c3a21;
+    --wood-dark: #5e3516;
+    --wood-mid: #8b5328;
+    --wood-light: #c88d55;
+    --wood-cream: #fff4df;
+    --wood-panel: #f6e1bc;
+
+    --sky-top: #4fc3f7;
+    --sky-mid: #87dcff;
+    --sky-bottom: #dcf5ff;
+    --grass-light: #7cc947;
+    --grass-dark: #63ad34;
+    --grass-deep: #3d751f;
+
+    --gold: #ffca28;
+    --gold-bright: #ffe066;
+    --gold-deep: #d98200;
+    --red: #e53935;
+    --red-dark: #a61e1b;
+    --blue: #1e88e5;
+    --blue-dark: #115293;
+    --pig: #4caf50;
+    --pig-dark: #256427;
 }
 
+html,
 body {
-    min-height: 100dvh;
     margin: 0;
-    font-family: var(--font-body);
-    font-size: 16px;
-    line-height: 1.5;
-    color: var(--text);
-    background-color: var(--ink);
-    background-image:
-        radial-gradient(1100px 640px at 50% -12%, rgba(255, 92, 80, 0.14), transparent 64%),
-        radial-gradient(900px 620px at -8% 105%, rgba(106, 228, 255, 0.09), transparent 62%),
-        radial-gradient(900px 600px at 108% 92%, rgba(157, 140, 255, 0.1), transparent 60%),
-        linear-gradient(180deg, #070b14 0%, #060a12 55%, #080d18 100%);
-    background-attachment: fixed;
-    -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
+    min-height: 100%;
     overflow-x: hidden;
 }
 
-/* Faint arcade grid behind everything. */
-body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    background-image:
-        linear-gradient(rgba(148, 183, 255, 0.05) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(148, 183, 255, 0.05) 1px, transparent 1px);
-    background-size: 52px 52px;
-    -webkit-mask-image: radial-gradient(ellipse 95% 80% at 50% 42%, #000 12%, transparent 78%);
-    mask-image: radial-gradient(ellipse 95% 80% at 50% 42%, #000 12%, transparent 78%);
-}
-
-/* Floating glow spots for depth; static so the game loop keeps all frames. */
-body::after {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    background-image:
-        radial-gradient(circle at 18% 24%, rgba(106, 228, 255, 0.1) 0 2px, transparent 3px),
-        radial-gradient(circle at 81% 18%, rgba(255, 209, 102, 0.12) 0 2px, transparent 3px),
-        radial-gradient(circle at 73% 76%, rgba(255, 92, 80, 0.1) 0 2px, transparent 3px),
-        radial-gradient(circle at 28% 82%, rgba(75, 240, 140, 0.1) 0 2px, transparent 3px);
-    background-size: 100% 100%;
-    opacity: 0.9;
-}
-
-#app {
-    position: relative;
-    z-index: 1;
-    min-height: 100%;
-}
-
-img,
-svg {
-    display: block;
-    max-width: 100%;
+body {
+    font-family: var(--font-body);
+    color: var(--ink);
+    background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 52%, var(--sky-bottom) 74%, var(--grass-light) 74%, var(--grass-dark) 100%);
+    background-attachment: fixed;
+    -webkit-tap-highlight-color: transparent;
 }
 
 button,
@@ -141,59 +56,100 @@ input {
 }
 
 button {
-    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
 }
 
-h1,
-h2,
-h3,
-p {
-    margin: 0;
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
 }
 
-::selection {
-    color: #04170d;
-    background: var(--green);
-}
-
-:focus-visible {
-    outline: 2px solid var(--cyan);
-    outline-offset: 3px;
-}
-
-/* Slim, themed scrollbars for room and chat lists. */
-* {
-    scrollbar-width: thin;
-    scrollbar-color: rgba(147, 167, 196, 0.35) transparent;
-}
-
-*::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-}
-
-*::-webkit-scrollbar-thumb {
-    background: rgba(147, 167, 196, 0.32);
-    border-radius: var(--radius-pill);
-}
-
-*::-webkit-scrollbar-thumb:hover {
-    background: rgba(147, 167, 196, 0.5);
-}
-
-.hidden {
-    display: none !important;
-}
-
-/* Visually hidden, still announced by screen readers. */
-.sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
+/* ===== Animated Sky & Hills Backdrop ===== */
+.sky-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
     overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-    border: 0;
+    pointer-events: none;
+}
+
+.cloud {
+    position: absolute;
+    background: #ffffff;
+    border-radius: 999px;
+    opacity: 0.92;
+    filter: drop-shadow(0 6px 0 rgba(163, 219, 245, 0.55));
+}
+
+.cloud::before,
+.cloud::after {
+    content: '';
+    position: absolute;
+    background: #ffffff;
+    border-radius: 50%;
+}
+
+.cloud-1 {
+    top: 8%;
+    left: 6%;
+    width: 120px;
+    height: 36px;
+    animation: cloud-drift 42s linear infinite;
+}
+.cloud-1::before { width: 54px; height: 54px; top: -26px; left: 18px; }
+.cloud-1::after { width: 42px; height: 42px; top: -18px; right: 20px; }
+
+.cloud-2 {
+    top: 18%;
+    left: 55%;
+    width: 150px;
+    height: 42px;
+    opacity: 0.8;
+    animation: cloud-drift 58s linear infinite reverse;
+}
+.cloud-2::before { width: 62px; height: 62px; top: -30px; left: 26px; }
+.cloud-2::after { width: 48px; height: 48px; top: -20px; right: 24px; }
+
+.cloud-3 {
+    top: 32%;
+    left: 28%;
+    width: 96px;
+    height: 30px;
+    opacity: 0.65;
+    animation: cloud-drift 50s linear infinite;
+}
+.cloud-3::before { width: 42px; height: 42px; top: -20px; left: 16px; }
+.cloud-3::after { width: 32px; height: 32px; top: -14px; right: 16px; }
+
+@keyframes cloud-drift {
+    0% { transform: translateX(-4vw); }
+    50% { transform: translateX(6vw); }
+    100% { transform: translateX(-4vw); }
+}
+
+.hills-back {
+    position: absolute;
+    bottom: 8%;
+    left: -10%;
+    width: 120%;
+    height: 22vh;
+    background: #8fd15c;
+    border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+    border-top: 4px solid #6ab03b;
+}
+
+.hills-front {
+    position: absolute;
+    bottom: -6%;
+    left: -15%;
+    width: 130%;
+    height: 18vh;
+    background: linear-gradient(180deg, #6ab536 0%, #4b8a23 100%);
+    border-radius: 60% 40% 0 0 / 100% 80% 0 0;
+    border-top: 4px solid #3c701c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cloud { animation: none; }
 }
