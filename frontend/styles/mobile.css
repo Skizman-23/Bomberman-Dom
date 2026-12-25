@@ -1,0 +1,499 @@
+/* ===== Global floating fullscreen button (lobby / nickname) ===== */
+.fullscreen-fab {
+    display: none;
+    position: fixed;
+    top: max(8px, env(safe-area-inset-top));
+    right: max(8px, env(safe-area-inset-right));
+    z-index: 170;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 7px 11px;
+    font-family: var(--font-body);
+    font-weight: 700;
+    font-size: 0.8rem;
+    line-height: 1;
+    color: #fffaf0;
+    background: linear-gradient(180deg, #a86c3a 0%, #804d24 100%);
+    border: 2.5px solid var(--ink);
+    border-radius: 12px;
+    box-shadow: inset 0 2px 0 rgba(255, 232, 198, 0.4), 0 3px 0 var(--ink);
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.touch-device .fullscreen-fab {
+    display: inline-flex;
+}
+
+.no-fullscreen .fullscreen-fab,
+.no-fullscreen #fullscreen-btn {
+    display: none !important;
+}
+
+body.in-game .fullscreen-fab {
+    display: none !important;
+}
+
+.fullscreen-fab:active {
+    transform: translateY(2px);
+    box-shadow: inset 0 2px 0 rgba(255, 232, 198, 0.3), 0 1px 0 var(--ink);
+}
+
+.fullscreen-fab-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* ===== Fullscreen rotation overlay (shown on every screen in portrait) ===== */
+@media (orientation: portrait) and (max-width: 900px) and (pointer: coarse),
+       (orientation: portrait) and (max-width: 600px) {
+    html.touch-device .rotate-overlay {
+        display: flex;
+        z-index: 220;
+    }
+
+    html.touch-device #game-screen:not(.hidden) .mobile-controls-mount {
+        visibility: hidden;
+    }
+}
+
+.rotate-card {
+    width: min(340px, 100%);
+    padding: 20px 20px 20px;
+    gap: 7px;
+}
+
+.rotate-demo {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+}
+
+.rotate-demo-stage {
+    position: relative;
+    width: 196px;
+    height: 112px;
+    display: grid;
+    place-items: center;
+}
+
+.rotate-demo-frame {
+    position: absolute;
+    width: 134px;
+    height: 82px;
+    border: 3px dashed rgba(94, 53, 22, 0.4);
+    border-radius: 14px;
+    background: rgba(106, 181, 54, 0.12);
+    animation: rotate-frame-pulse 3.4s ease-in-out infinite;
+}
+
+.rotate-demo-phone {
+    position: relative;
+    width: 56px;
+    height: 94px;
+    border: 3px solid var(--ink);
+    border-radius: 11px;
+    background: #2a180d;
+    box-shadow: 0 5px 0 rgba(42, 24, 13, 0.28);
+    animation: rotate-demo-phone 3.4s ease-in-out infinite;
+}
+
+.rotate-demo-screen {
+    position: absolute;
+    inset: 3px;
+    overflow: hidden;
+    border-radius: 6px;
+    background:
+        radial-gradient(circle at 24% 26%, #e53935 0 4px, transparent 4.5px),
+        radial-gradient(circle at 76% 66%, #4caf50 0 4px, transparent 4.5px),
+        repeating-linear-gradient(0deg, transparent 0 9px, rgba(42, 24, 13, 0.13) 9px 10px),
+        repeating-linear-gradient(90deg, transparent 0 9px, rgba(42, 24, 13, 0.13) 9px 10px),
+        #6ab536;
+}
+
+.rotate-demo-screen::before {
+    content: '';
+    position: absolute;
+    left: 4px;
+    bottom: 4px;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: rgba(42, 24, 13, 0.35);
+}
+
+.rotate-demo-screen::after {
+    content: '';
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    width: 15px;
+    height: 15px;
+    border: 2px solid var(--ink);
+    border-radius: 50%;
+    background: #ffca28;
+}
+
+.rotate-demo-caption {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--wood-dark);
+    animation: rotate-caption-pulse 3.4s ease-in-out infinite;
+}
+
+@keyframes rotate-demo-phone {
+    0%, 20% { transform: rotate(0deg); }
+    48%, 78% { transform: rotate(90deg); }
+    100% { transform: rotate(0deg); }
+}
+
+@keyframes rotate-frame-pulse {
+    0%, 20% { opacity: 0; transform: scale(0.9); }
+    48%, 78% { opacity: 1; transform: scale(1); }
+    100% { opacity: 0; transform: scale(0.9); }
+}
+
+@keyframes rotate-caption-pulse {
+    0%, 20% { opacity: 0.55; }
+    48%, 78% { opacity: 1; }
+    100% { opacity: 0.55; }
+}
+
+.rotate-leave-btn {
+    display: none;
+    margin-top: 4px;
+}
+
+body.in-game .rotate-leave-btn {
+    display: inline-flex;
+}
+
+/* ===== Phone Landscape: Nickname / Lobby / Room / Join ===== */
+@media (orientation: landscape) and (max-height: 600px) {
+    .app-footer {
+        display: none;
+    }
+
+    body:not(.in-game) {
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+        overscroll-behavior: none;
+    }
+
+    body:not(.in-game) #app {
+        height: 100vh;
+        height: 100dvh;
+        min-height: 0;
+        max-height: 100vh;
+        max-height: 100dvh;
+        justify-content: center;
+        align-items: center;
+        overflow: hidden;
+        padding:
+            max(38px, calc(env(safe-area-inset-top) + 32px))
+            max(10px, env(safe-area-inset-right))
+            max(8px, env(safe-area-inset-bottom))
+            max(10px, env(safe-area-inset-left));
+    }
+
+    .lobby {
+        width: min(720px, 96vw);
+        max-height: 100%;
+    }
+
+    .lobby-box {
+        display: grid;
+        grid-template-columns: minmax(160px, 0.8fr) minmax(0, 1.45fr);
+        align-items: center;
+        column-gap: 16px;
+        max-height: 100%;
+        padding: 9px 16px 11px;
+        border-width: 3px;
+        border-radius: 18px;
+        box-shadow:
+            inset 0 3px 0 rgba(255, 255, 255, 0.7),
+            inset 0 -4px 0 rgba(139, 83, 40, 0.25),
+            0 6px 0 var(--wood-dark),
+            0 10px 22px rgba(42, 24, 13, 0.3);
+    }
+
+    .lobby-brand {
+        min-width: 0;
+        text-align: center;
+    }
+
+    .lobby-content {
+        min-width: 0;
+        max-height: calc(100vh - 96px);
+        max-height: calc(100dvh - 96px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        text-align: center;
+        padding-right: 2px;
+    }
+
+    .lobby-mascots {
+        gap: 8px;
+        margin-bottom: 1px;
+    }
+
+    .mascot-bird-left,
+    .mascot-pig-right {
+        width: 32px;
+        height: 32px;
+    }
+
+    .mascot-bomb svg {
+        width: 26px;
+        height: 26px;
+    }
+
+    .lobby-title {
+        margin: 0;
+        font-size: 1.5rem;
+        -webkit-text-stroke: 4px var(--ink);
+        text-shadow: 0 3px 0 var(--ink);
+    }
+
+    .lobby-status {
+        margin: 3px 0 1px;
+        font-size: 0.78rem;
+    }
+
+    .lobby-error {
+        min-height: 1em;
+        margin: 1px 0;
+        font-size: 0.72rem;
+        line-height: 1.1;
+    }
+
+    /* Shared compact controls */
+    .btn {
+        padding: 7px 14px;
+        font-size: 0.84rem;
+        border-width: 2.5px;
+        border-radius: 11px;
+    }
+
+    .btn-block {
+        margin-top: 4px;
+    }
+
+    .btn-small {
+        padding: 5px 10px;
+        font-size: 0.74rem;
+        border-width: 2px;
+        border-radius: 9px;
+    }
+
+    .btn-icon {
+        min-width: 30px;
+        padding: 5px 7px;
+    }
+
+    /* Nickname form */
+    .lobby-form {
+        flex-direction: row;
+        gap: 6px;
+        margin-top: 0;
+    }
+
+    .lobby-form input {
+        flex: 1;
+        min-width: 0;
+        padding: 8px 10px;
+        font-size: 0.86rem;
+        border-width: 2.5px;
+        border-radius: 10px;
+    }
+
+    .lobby-form .btn {
+        padding: 8px 14px;
+    }
+
+    #nickname-help-btn {
+        width: auto;
+        margin: 6px auto 0;
+        padding: 5px 14px;
+        font-size: 0.76rem;
+    }
+
+    .controls-hint {
+        margin: 5px 0 0;
+        font-size: 0.68rem;
+        text-align: center;
+    }
+
+    /* Main lobby menu */
+    .lobby-menu {
+        text-align: center;
+    }
+
+    .mode-picker {
+        gap: 4px;
+        margin: 0 0 3px;
+        padding: 3px;
+        border-width: 2px;
+        border-radius: 10px;
+    }
+
+    .mode-picker.compact {
+        margin: 2px 0 3px;
+    }
+
+    .mode-btn {
+        padding: 5px 4px;
+        font-size: 0.76rem;
+        border-width: 1.5px;
+        border-radius: 7px;
+    }
+
+    .mode-desc {
+        margin: 0 0 4px;
+        font-size: 0.68rem;
+        line-height: 1.15;
+    }
+
+    .pig-picker {
+        gap: 5px;
+        margin: 2px 0 4px;
+    }
+
+    .pig-label {
+        font-size: 0.74rem;
+    }
+
+    .pig-count-btn {
+        width: 28px;
+        height: 28px;
+        font-size: 0.78rem;
+        border-width: 2px;
+        border-radius: 8px;
+    }
+
+    .difficulty-picker {
+        gap: 4px;
+        margin: 0 0 5px;
+        padding: 3px;
+        border-width: 2px;
+        border-radius: 10px;
+    }
+
+    .difficulty-picker.compact {
+        margin: 2px 0 4px;
+    }
+
+    .difficulty-btn {
+        padding: 5px 4px;
+        font-size: 0.74rem;
+        border-width: 1.5px;
+        border-radius: 7px;
+    }
+
+    .lobby-utility-row {
+        gap: 5px;
+        margin-top: 5px;
+    }
+
+    .lobby-utility-row .btn {
+        padding: 5px 8px;
+        font-size: 0.74rem;
+    }
+
+    /* Join list */
+    .lobby-join {
+        margin-top: 0;
+    }
+
+    .rooms-list {
+        gap: 5px;
+        margin-bottom: 5px;
+        max-height: 170px;
+    }
+
+    .rooms-empty {
+        padding: 10px;
+        font-size: 0.78rem;
+        border-radius: 10px;
+    }
+
+    .room-card {
+        gap: 6px;
+        padding: 6px 8px;
+        border-width: 2px;
+        border-radius: 10px;
+    }
+
+    .room-name {
+        font-size: 0.8rem;
+    }
+
+    .room-host,
+    .room-count {
+        font-size: 0.68rem;
+    }
+
+    /* Room view */
+    .lobby-room {
+        margin-top: 0;
+    }
+
+    .room-title {
+        margin: 0;
+        font-size: 1.05rem;
+    }
+
+    .room-hint,
+    .room-state {
+        margin: 1px 0;
+        font-size: 0.72rem;
+    }
+
+    .room-difficulty-label {
+        margin: 1px 0;
+        font-size: 0.72rem;
+    }
+
+    .room-count {
+        font-size: 0.72rem;
+    }
+
+    .room-players {
+        gap: 3px;
+        margin: 4px 0 5px;
+        max-height: 112px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .room-player {
+        padding: 4px 8px;
+        font-size: 0.74rem;
+        border-width: 2px;
+        border-radius: 8px;
+    }
+
+    .room-team-tag {
+        font-size: 0.68rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rotate-demo-phone,
+    .rotate-demo-frame,
+    .rotate-demo-caption {
+        animation: none;
+    }
+
+    .rotate-demo-frame {
+        opacity: 1;
+    }
+}
