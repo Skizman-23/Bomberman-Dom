@@ -1,10 +1,7 @@
-/* ==========================================================================
-   Bomberman footer - a quiet arcade signature under the page
-   ========================================================================== */
+/* ===== Angry Birds Theme Footer ===== */
 
 body {
     min-height: 100vh;
-    min-height: 100dvh;
     height: auto;
     display: flex;
     flex-direction: column;
@@ -18,11 +15,11 @@ body {
 .app-footer {
     flex-shrink: 0;
     position: relative;
-    z-index: 95;
+    z-index: 2;
     display: flex;
     justify-content: center;
     align-items: center;
-    padding: 10px 20px 14px;
+    padding: 10px 16px 14px;
     user-select: none;
 }
 
@@ -30,127 +27,36 @@ body {
     display: inline-flex;
     flex-direction: column;
     align-items: center;
-    gap: 6px;
-    cursor: default;
-    transition: transform 0.25s ease;
-}
-
-.footer-brand:hover {
-    transform: translateY(-1px);
+    gap: 4px;
 }
 
 .footer-title {
-    display: inline-flex;
-    align-items: baseline;
-    font-size: 0.72rem;
-    font-weight: 800;
-    letter-spacing: 0.32em;
-    margin-right: -0.32em;
+    font-family: var(--font-display);
+    font-size: 0.9rem;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
-    line-height: 1.2;
+    paint-order: stroke fill;
+    -webkit-text-stroke: 3px var(--ink);
+    text-shadow: 0 2px 0 var(--ink);
 }
 
 .footer-part-bomb {
-    color: #ff8a80;
-    animation: footer-glow-bomb 3.4s ease-in-out infinite;
+    color: #ff5252;
 }
 
 .footer-part-erman {
-    color: #58e894;
-    animation: footer-glow-erman 3.4s ease-in-out infinite;
+    color: #ffca28;
 }
 
-.footer-brand:hover .footer-part-bomb {
-    text-shadow: 0 0 14px rgba(255, 92, 80, 0.9), 0 0 28px rgba(255, 92, 80, 0.45);
-}
-
-.footer-brand:hover .footer-part-erman {
-    text-shadow: 0 0 14px rgba(75, 240, 140, 0.9), 0 0 28px rgba(75, 240, 140, 0.45);
-}
-
-/* Soft animated underline. */
 .footer-line {
     width: 96px;
-    height: 2px;
-    border-radius: 2px;
-    background: linear-gradient(90deg, transparent, #ff5c50, #4bf08c, transparent);
-    background-size: 200% 100%;
-    animation: footer-line-shimmer 3.4s ease-in-out infinite;
-    transition: transform 0.25s ease, opacity 0.25s ease;
-    opacity: 0.75;
-}
-
-.footer-brand:hover .footer-line {
-    opacity: 1;
-    transform: scaleX(1.12);
-}
-
-@keyframes footer-glow-bomb {
-    0%,
-    100% {
-        color: #ff8a80;
-        text-shadow: 0 0 8px rgba(255, 92, 80, 0.35), 0 0 16px rgba(255, 92, 80, 0.15);
-    }
-    50% {
-        color: #ffb0a8;
-        text-shadow: 0 0 12px rgba(255, 92, 80, 0.7), 0 0 24px rgba(255, 92, 80, 0.3);
-    }
-}
-
-@keyframes footer-glow-erman {
-    0%,
-    100% {
-        color: #58e894;
-        text-shadow: 0 0 8px rgba(75, 240, 140, 0.35), 0 0 16px rgba(75, 240, 140, 0.15);
-    }
-    50% {
-        color: #8cffb9;
-        text-shadow: 0 0 12px rgba(75, 240, 140, 0.7), 0 0 24px rgba(75, 240, 140, 0.3);
-    }
-}
-
-@keyframes footer-line-shimmer {
-    0% {
-        background-position: 100% 0;
-        opacity: 0.55;
-        transform: scaleX(0.85);
-    }
-    50% {
-        background-position: 0% 0;
-        opacity: 1;
-        transform: scaleX(1);
-    }
-    100% {
-        background-position: -100% 0;
-        opacity: 0.55;
-        transform: scaleX(0.85);
-    }
+    height: 3px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, var(--gold), var(--red), transparent);
 }
 
 @media (max-width: 560px) {
     .app-footer {
-        padding: 8px 16px 12px;
-    }
-
-    .footer-title {
-        font-size: 0.64rem;
-        letter-spacing: 0.26em;
-        margin-right: -0.26em;
-    }
-
-    .footer-line {
-        width: 76px;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .footer-part-bomb,
-    .footer-part-erman,
-    .footer-line {
-        animation: none;
-    }
-
-    .footer-brand {
-        transition: none;
+        padding: 6px 12px 10px;
     }
 }
