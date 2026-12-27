@@ -1,6 +1,6 @@
 # Bomberman Birds
 
-> **Live demo:** https://bomberman.elmehdirezoug.dev
+> **Live demo:** coming soon
 
 ## Authors
 
