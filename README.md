@@ -88,8 +88,12 @@ No bundler, transpiler, or framework dependencies are used on the frontend.
 ## Project Structure
 
 ```
-bomberman-dom/
-├── backend/
+bomberman-birds/
+├── Dockerfile                   # production image (Node.js server + static frontend)
+├── docker-compose.yml           # one-command local container
+├── .dockerignore
+├── package.json                 # start / test scripts
+└── backend/
 │   ├── server/
 │   │   ├── server.js            # HTTP static server + WebSocket server
 │   │   ├── game/                # authoritative game logic
@@ -147,8 +151,9 @@ bomberman-dom/
 
 ## Getting Started
 
-Requirements: **Node.js** (for the server and tests). The server serves the
-frontend itself — one process on one port.
+Requirements: **Node.js** (for the server and tests), or **Docker** to run the
+prebuilt container. The server serves the frontend itself — one process on one
+port.
 
 ### 1. Install backend dependencies
 
@@ -193,6 +198,28 @@ The suite covers collision and pass rules, all power-ups and ceilings, bomb
 pushing, chain reactions, ghosts/revives/friendly fire, mode victory checks,
 AI safety and difficulty, movement corner-assist, and map validity/connectivity
 plus AI navigation on all five maps.
+
+### Run with Docker
+
+Build the production image from the repository root:
+
+```bash
+docker build -t bomberman-birds .
+docker run --rm -p 3000:3000 bomberman-birds
+```
+
+Or use Docker Compose (set `HOST_PORT` to change the published port):
+
+```bash
+docker compose up --build       # → http://localhost:3000
+HOST_PORT=8080 docker compose up --build
+```
+
+The image installs only production backend dependencies, runs as the non-root
+`node` user, serves the frontend and WebSocket server from the same port, and
+includes a healthcheck against `/`. The client automatically uses the same
+origin for WebSocket connections, so it works behind the published port
+without `?ws=`.
 
 ## How to Play
 
